@@ -29,15 +29,28 @@ Should exist in the same folder as the ```psct_event_visualizer.py```
 There are default values if this doesn't exist/if some entry is missing.
 
 module_config_path: path to the module_config.csv. Not used for anything yet
+
 run_file_path: path to standard run file. Use {0} for run number, {1} for subrun
+
 pixel_grid: True or False to have outlines in pixels
+
 module_grid: True or False to have outlines in modules
+
 sector_grid: True or False to have outlines in sector
+
 default_display: sector or camera. Default if not called as argument
+
 default_image: peak, img, time, ani. Default if not called as argument
+
 empty_modules_nans: True or False. If True, fills empty/non installed modules (that are accounted in the r0 file) with NaNs. Otherwise, fills with 0.0's
+
 title_font: Title font
+
 colorbar_legend_font: Colorbar legend font
+
 colorbar_ticks_font: Colorbar ticks font
+
 image_size: Image size
+
 colorscheme: colorscheme for heatmap
+
