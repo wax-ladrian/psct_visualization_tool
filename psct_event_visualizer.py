@@ -1,0 +1,707 @@
+# %matplotlib ipympl
+# By Oris Salviano Neto, March 2026
+# Simple event plotter for the pSCT
+
+
+import numpy as np
+from scipy.optimize import curve_fit
+import pandas as pd
+import target_io
+
+import matplotlib as mpl
+mpl.use('widget')
+import matplotlib.pyplot as plt
+from matplotlib import colormaps
+from matplotlib.ticker import PercentFormatter
+import matplotlib.animation as animation
+
+import seaborn as sns
+import argparse
+
+import os
+import csv
+
+pxs_p_quad = 16
+quads_p_module = 4
+
+def load_config(filepath):
+    result = {}
+    with open(filepath, 'r') as f:
+        for line in f:
+            line = line.strip()
+            if line:
+                key, value = line.split(':', 1)
+                result[key.strip()] = value.strip()
+    return result
+config_properties_base = {"module_config_path": "./module_config.csv",
+                        "run_file_path": "/data/wipac/CTA/targetcdata/first_light/run{0}_subrun{1}_2block_afterTDel_r0.tio",
+                        "pixel_grid": "False",
+                        "module_grid": "False",
+                        "sector_grid": "False",
+                        "default_display": "sector",
+                        "default_image": "peak",
+                        "empty_modules_nans": "False",
+                        "title_font": "15",
+                        "colorbar_legend_font": "15",
+                        "colorbar_ticks_font": "15",
+                        "image_size": "6",
+                        "colorscheme": "viridis",
+                        }
+
+try:
+    config_properties = load_config("./config.txt")
+except:
+    print("No config file found. Loading standards")
+    config_properties = config_properties_base
+
+## LOADING PROPERTIES
+try:
+    make_nans = config_properties["empty_modules_nans"] == "True"
+except:
+    make_nans = config_properties_base["empty_modules_nans"] == "True"
+
+try:
+    pix_gridd = config_properties["pixel_grid"] == "True"
+except:
+    pix_gridd = config_properties_base["pixel_grid"] == "True"
+
+try:
+    mod_gridd = config_properties["module_grid"] == "True"
+except:
+    mod_gridd = config_properties_base["module_grid"] == "True"
+
+try:
+    sector_gridd = config_properties["sector_grid"] == "True"
+except:
+    sector_gridd = config_properties_base["sector_grid"] == "True"
+
+try:
+    default_display = config_properties["default_display"]
+except:
+    default_display = config_properties_base["default_display"]
+
+try:
+    default_image = config_properties["default_image"]
+except:
+    default_image = config_properties_base["default_image"]
+
+try:
+    title_font = float(config_properties["title_font"])
+except:
+    title_font = float(config_properties_base["title_font"])
+
+try:
+    colorbar_legend_font = float(config_properties["colorbar_legend_font"])
+except:
+    colorbar_legend_font = float(config_properties_base["colorbar_legend_font"])
+
+try:
+    colorbar_ticks_font = float(config_properties["colorbar_ticks_font"])
+except:
+    colorbar_ticks_font = float(config_properties_base["colorbar_ticks_font"])
+
+try:
+    image_size = float(config_properties["image_size"])
+except:
+    image_size = float(config_properties_base["image_size"])
+
+try:
+    path_to_file_def = config_properties["run_file_path"] #.format(run, subrun)
+except:
+    path_to_file_def = config_properties_base["run_file_path"] #.format(run, subrun)
+
+try:
+    colorscheme_default = config_properties["colorscheme"]
+except:
+    colorscheme_default = config_properties_base["colorscheme"]
+
+
+
+fpms_t = ['7-21', '7-22', '7-23', '7-24', '7-15', '7-16', '7-17', '7-18', '7-19', '7-10', '7-11', '7-12', '7-13', '7-14', '7-5', '7-6', '7-7', '7-8', '7-9', '7-0', '7-1', '7-20', '7-2', '7-3', '7-4']  # Hardcoded. Can probably be automated by reading the active slots in the reader object?
+displaay = False
+
+######## DO NOT CHANGE THIS MAPPING
+
+ups_mods = {
+    "0": [0, 2, 4, 5, 7, 9, 10, 12, 14, 15, 17, 19, 20, 22, 24],
+    "2": [0, 2, 4, 5, 7, 9, 10, 12, 14, 15, 17, 19, 20, 22, 24],
+    "3": [0, 2, 4, 5, 7, 9, 10, 12, 14, 15, 17, 19, 20, 22, 24],
+    "5": [0, 2, 4, 5, 7, 9, 10, 12, 14, 15, 17, 19, 20, 22, 24],
+    "6": [0, 2, 4, 5, 7, 9, 10, 12, 14, 15, 17, 19, 20, 22, 24],
+    "8": [0, 2, 4, 5, 7, 9, 10, 12, 14, 15, 17, 19, 20, 22, 24],
+    "1": [1, 3, 6, 8, 11, 13, 16, 18, 21, 23],
+    "4": [1, 3, 6, 8, 11, 13, 16, 18, 21, 23],
+    "7": [1, 3, 6, 8, 11, 13, 16, 18, 21, 23],
+    
+}
+
+def load_csv(path):
+    reader = csv.DictReader(open(path))
+
+    result = {}
+    for row in reader:
+        for column, value in row.items():  # consider .iteritems() for Python 2
+            result.setdefault(column, []).append(value)
+    return result
+
+def load_config(filepath):
+    result = {}
+    with open(filepath, 'r') as f:
+        for line in f:
+            line = line.strip()
+            if line:
+                key, value = line.split(':', 1)
+                result[key.strip()] = value.strip()
+    return result
+
+def CTC_lab_im_map():
+    """
+    Calculates the grid index, which is used to go from (64) pixel data to (8, 8) lab image. Includes TARGET to SiPM mapping.
+
+    :return: grid index
+    :rtype: numba.typed.List
+    """
+    # #New
+    # ch_nums = np.array([[21,20,17,16, 5, 4, 1, 0],
+    #                     [23,22,19,18, 7, 6, 3, 2],
+    #                     [29,28,25,24,13,12, 9, 8],
+    #                     [31,30,27,26,15,14,11,10],
+    #                     [53,52,49,48,37,36,33,32],
+    #                     [55,54,51,50,39,38,35,34],
+    #                     [61,60,57,56,45,44,41,40],
+    #                     [63,62,59,58,47,46,43,42]])
+    #Old
+    ch_nums = np.array([[23,22,19,18, 4, 5, 0, 1],
+                        [21,20,17,16, 6, 7, 2, 3],
+                        [30,31,27,26,12,13, 8, 9],
+                        [29,28,25,24,14,15,10,11],
+                        [55,54,51,50,36,37,32,33],
+                        [53,52,49,48,38,39,34,35],
+                        [62,63,59,58,44,45,40,41],
+                        [61,60,57,56,46,47,42,43]])
+
+    
+    ch_nums_1D = ch_nums.reshape(-1)
+    ch_to_pos = dict(zip(ch_nums_1D, np.arange(64)))
+
+    total_cells = 64
+    indices = np.arange(total_cells).reshape(-1, int(np.sqrt(total_cells)))
+    grid_ind = list()
+
+    i, j = 0, 0
+    ch_map = dict()
+    ch_map = ch_to_pos
+    pix_ind = np.array(indices[(8*i):8*(i+1), (8*j):8*(j+1)]).reshape(-1)
+    for asic in range(4):
+        for ch in range(16):
+            grid_ind.append(int(pix_ind[ch_map[asic * 16 + ch]]))
+            
+    return grid_ind
+
+def smart_mapping():
+    refarr = np.array([15,11,14,10,13,9,12,8,7,3,6,2,5,1,4,0,19,23,18,22,17,21,16,20,27,30,26,31,25,29,24,28])
+    refarr2 = refarr + 32
+    refarr = list(refarr)
+    refarr2 = list(refarr2)
+    refarr = refarr + refarr2
+    refarr = np.array(refarr)
+    # return np.arange(64)
+    return refarr
+
+def fee_mapping():
+    arr = smart_mapping()
+    arrf = []
+    for i in range(64):
+        arrf.append(np.where(arr == i)[0][0])
+    return arrf
+
+grid_ind0 = CTC_lab_im_map()
+
+smart_mapping0 = smart_mapping()
+fee_mapping0 = fee_mapping()
+
+def peak(arr):
+    return np.max(arr)
+
+def make_grid_module(vals, a = None, x0 = 0, y0 = 0, upsideup = True, grid_ind = grid_ind0, smart = smart_mapping0):
+# grid_ind = CTC_lab_im_map()
+    try:
+        bb = a[0][0]
+    except:
+        a = np.empty(shape = (8+x0, 8+y0))
+        if make_nans: a[:] = np.nan
+        else: a[:] = 0.0
+    bb = a.shape
+    if bb[0] < x0 + 8:
+        b = a
+        a = np.empty(shape = (x0+8, a.shape[1]))
+        a[:b.shape[0]][:b.shape[1]] = b
+        bb = a.shape
+    if bb[1] < y0 + 8:
+        b = a
+        a = np.empty(shape = (a.shape[0], y0+8))
+        a[:b.shape[0]][:b.shape[1]] = b
+
+    # vals = np.array(vals)
+    # if len(vals) < 64:
+    #     vals = np.pad(vals.astype(float), (0, 64 - len(vals)), constant_values=np.nan)
+    if all(x == 0.0 for x in vals) and make_nans:
+        vals[:] = np.nan
+    for i, val in enumerate(vals):
+        xy = grid_ind[i]
+        y, x = xy // 8, xy % 8
+        # x, y = xy % 8, xy // 8
+        if upsideup:
+            y =  7 - y
+            x = 7 - x
+        a[x0+x, y0+y] = val
+    return np.array(a)
+
+def make_grid_sector(valss, fpms,  a = None, x0 = 0, y0 = 0, grid_ind = grid_ind0, smart=smart_mapping0):
+    try:
+        bb = a[0][0]
+    except:
+        a = np.empty(shape = (40+x0, 40+y0))
+        if make_nans: a[:] = np.nan
+        else: a[:] = 0.0
+    bb = a.shape
+    if bb[0] < x0 + 40:
+        b = a
+        a = np.empty(shape = (x0+40, a.shape[1]))
+        a[:b.shape[0]][:b.shape[1]] = b
+    bb = a.shape
+    if bb[1] < y0 + 40:
+        b = a
+        a = np.empty(shape = (a.shape[0], y0+40))
+        a[:b.shape[0]][:b.shape[1]] = b
+
+    # if len(valss) < 25:
+    #     emp = np.empty(64)
+    #     sector, h = fpms[0].split("-")
+    #     if sector not in []
+    #     all_poss = [f"{sector}-{l}" for l in range(25)]
+    #     for _ in range(25 - len(valss)):
+    #         valss.append(emp)
+            
+    #         fpms.append()
+    for i, vals in zip(fpms, valss):
+        sector, i = i.split("-")
+        i = int(i)
+        x00 = (i*8 % 40)
+        y00 = (8*(4 - (i*8 // 40)))
+        if i in ups_mods[str(sector)]:
+            upsideup = True
+        else:
+            upsideup = False
+        a = make_grid_module(vals, a, x0+x00, y0+y00, upsideup, grid_ind = grid_ind, smart = smart)
+    return np.array(a)
+
+def make_grid_camera(valss, fpms,  a = None, grid_ind = grid_ind0, smart=smart_mapping0):
+    a = np.empty(shape = (120, 120))
+    a[:] = np.nan
+
+    fpmss = {"0": [],
+             "1": [],
+             "2": [],
+             "3": [],
+             "4": [],
+             "5": [],
+             "6": [],
+             "7": [],
+             "8": [],
+    }
+    valsss = {"0": [],
+             "1": [],
+             "2": [],
+             "3": [],
+             "4": [],
+             "5": [],
+             "6": [],
+             "7": [],
+             "8": [],
+    }
+
+    for val, fpm in zip(valss, fpms):
+        sector, _ = fpm.split("-")
+        fpmss[sector].append(fpm)
+        valsss[sector].append(val)
+
+    for i in range(9):
+        sector = i
+        i = f"{i}"
+        fpms = fpmss[i]
+        valss = valsss[i]
+        # sector, _ = fpms[0].split("-")
+        # sector = int(sector)
+        x0 = (sector*40) % 120
+        y0 = 80 - 40*(sector // 3)
+        a = make_grid_sector(valss, fpms, a, x0, y0, grid_ind = grid_ind, smart = smart)
+    return np.array(a)
+
+def camera_image(a, size = image_size, pixel_outline = pix_gridd, module_outline = mod_gridd, sector_outline = sector_gridd, vmin = 0, vmax = 800, titles = ["Event", "ADC Value"], save = None, show = displaay, colormap = colorscheme_default):
+    # a = np.transpose(a)
+    fig, ax = plt.subplots(figsize=(size*1.2, size))
+    # if vmin == None:
+    #     vmin = np.min(np.ma.array(a, mask=np.isnan(a)))
+    # if vmax == None:
+    #     vmax = np.max(np.ma.array(a, mask=np.isnan(a)))
+    im = ax.imshow(np.transpose(np.array(a)), cmap=colormap, interpolation="nearest", vmin = vmin, vmax = vmax)
+
+    if pixel_outline:
+        # Draw each pixel 
+        for i in range(0, a.shape[1], 1):
+            for j in range(0, a.shape[1], 1):
+                ax.add_patch(mpl.patches.Rectangle(
+                    (j - 0.5, i - 0.5), 1, 1,
+                    linewidth=0.2*(size/8), edgecolor="lightgray", facecolor="none"
+                ))
+
+    if module_outline:
+        # Draw 8x8 block outlines (light gray)
+        for i in range(0, a.shape[1], 8):
+            for j in range(0, a.shape[1], 8):
+                ax.add_patch(mpl.patches.Rectangle(
+                    (j - 0.5, i - 0.5), 8, 8,
+                    linewidth=0.8*(size/8), edgecolor="lightgray", facecolor="none"
+                ))
+
+    if sector_outline:
+        # Draw 40x40 block outlines (light black)
+        for i in range(0, a.shape[1], 40):
+            for j in range(0, a.shape[1], 40):
+                ax.add_patch(mpl.patches.Rectangle(
+                    (j - 0.5, i - 0.5), 40, 40,
+                    linewidth=1.2*(size/8), edgecolor="#555555", facecolor="none"
+                ))
+
+    ax.set_xticks([])
+    ax.set_yticks([])
+    ax.set_title(titles[0], fontdict={'fontsize': title_font})
+    # ax.set_title(titles[0])
+    ax.set_aspect('equal')
+    # ax.
+    # ax.set_xlabel("")
+    # ax.set_ylabel("")
+    cbar = plt.colorbar(im, ax=ax,)
+    cbar.set_label(label=titles[1], fontsize = colorbar_legend_font)
+    # cbar.set_label(label=titles[1])
+    cbar.ax.tick_params(labelsize=colorbar_ticks_font)
+    # plt.tight_layout()
+    if show:
+        plt.show()
+    if save != None:
+        fig.savefig(save)
+    # plt.close()
+    return fig, ax
+
+def animate_frames(arrays, plot_fn, other_args = [6, False, True, True, None, None, ["Event", "ADC Value"]], interval=250, save = None, colormap = 'viridis'):
+    """
+    Parameters
+    ----------
+    arrays   : list of 2D numpy arrays, one per frame
+    plot_fn  : your function that takes a 2D array and returns (fig, ax)
+    interval : milliseconds between frames
+    
+    Returns
+    -------
+    fig, anim
+    """
+    # Bootstrap with the first frame to get a properly configured fig/ax
+    # arr0 = np.zeros(shape=arrays[0].shape)
+    # arr0 = arr0.astype(float)
+    # arr0[:,:] = np.nan
+    # arrays = [arr0] + arrays
+    # if len(other_args) >= 5 and other_args[4] == None:
+    #     other_args[4] = np.min(arrays)
+    # if len(other_args) >= 6 and other_args[5] == None:
+    #     other_args[5] = np.max(arrays)
+    other_args.append(None)
+    other_args.append(False)
+    other_args.append(colormap)
+    fig, ax = plot_fn(arrays[0], *other_args)
+    time_text = ax.text(
+        0.45, -0.05,           # x, y in axes coordinates (top-left area)
+        '',                    # starts empty
+        transform=ax.transAxes,
+        fontsize=15*(other_args[0]/6),
+        verticalalignment='top',
+        bbox=dict(boxstyle='round', facecolor='white', alpha=0.0)
+    )
+    im = ax.images[0]  # grab the AxesImage created by imshow
+
+    def update(frame_idx):
+        im.set_data(np.transpose(arrays[frame_idx]))
+        current_time = frame_idx # in ns
+        time_text.set_text(f't = {current_time} ns')
+        
+        return (im,)
+
+    anim = animation.FuncAnimation(
+        fig,
+        update,
+        frames=len(arrays),
+        interval=interval,
+        blit=True,
+    )
+
+    if save != None:
+        # To save the animation using Pillow as a gif
+        writer = animation.PillowWriter(fps=4,
+                                        metadata=dict(artist='Oris Salviano Neto'),
+                                        bitrate=1800)
+        anim.save(save, writer=writer)
+    return fig, anim
+
+def prep_lists(wfs_r0):
+    events = []
+    for wf in wfs_r0:
+        wf = np.transpose(wf)
+        # for l in range(wf.shape[0]):
+        wf = wf.astype(float)
+        # wf[:, -5*64:] = np.nan
+        # print(wf[0][-5*64-1:])
+        wf = wf.reshape(wf.shape[0], wf.shape[1] // 64, 64)
+
+        events.append(wf)
+    return events
+
+def display_event(path_to_file = None, 
+                  im_type = default_image, 
+                  disp_type = default_display, 
+                  fpms = fpms_t, 
+                  event = 0, 
+                  frame = 0, 
+                  save_im = None, 
+                  display = True, 
+                  reader_r0 = None, 
+                  wfs = None, 
+                  ns_per_s = 20, 
+                  img_args = None,
+                  colormap = colorscheme_default):
+    if disp_type == "minicam": disp_type = "sector"
+    
+    if im_type == "img":
+        ani = False
+        img = True
+    elif im_type == "ani":
+        ani = True
+        img = False
+    else:
+        ani = False
+        img = True
+
+    not_provided = False
+    if img_args == None:
+        img_args = [4, False, False, False, None, None, [f"Event {event}", "Amplitude [ADC Value]"]]
+        not_provided = True
+
+    # arr_gen = make_grid_sector
+    if disp_type == "camera":
+        arr_gen = make_grid_camera
+    elif disp_type == "sector":
+        arr_gen = make_grid_sector
+    else:
+        print(f"Warning: display type '{disp_type}' not recognized. Using 'camera'")
+        arr_gen = make_grid_camera
+    
+    
+    if wfs == None:
+        if reader_r0 == None:
+            reader_r0 = target_io.WaveformArrayReader(path_to_file)
+        nss_p_ev = reader_r0.fNSamples
+        nev_fil = reader_r0.fNEvents
+        try:
+            wfs_r0 = [np.zeros((reader_r0.fNPixels, reader_r0.fNSamples), dtype=np.ushort) for _ in range(reader_r0.fNEvents)]
+            for i in range(reader_r0.fNEvents):
+                reader_r0.GetR0Event(i, wfs_r0[i])
+        except:
+            wfs_r0 = [np.zeros((reader_r0.fNPixels, reader_r0.fNSamples), dtype=np.float32) for _ in range(reader_r0.fNEvents)]
+            for i in range(reader_r0.fNEvents):
+                reader_r0.GetR0Event(i, wfs_r0[i])
+
+        wfs = prep_lists(wfs_r0)
+        del reader_r0
+    else:
+        shapp = wfs[0].shape
+        nss_p_ev = shapp[0]
+        nev_fil = len(wfs)
+
+    event = event % nev_fil
+    frame = frame % nss_p_ev #ns
+
+    if im_type == "img":
+        if save_im != None:
+            if save_im[-4:][0] == ".":
+                if save_im[-4:] not in [".png", ".jpg"]:
+                    save_im = save_im[:-4] + ".png" 
+            elif save_im[-5:][0] == ".":
+                if save_im[-5:] not in [".jpeg"]:
+                    save_im = save_im[:-5] + ".png"
+            else:
+                save_im = save_im + ".png"
+
+        a = arr_gen(wfs[event][frame], fpms)
+        img_args.append(save_im)
+        img_args.append(displaay)
+        img_args.append(colormap)
+        if img_args[4] == None:
+            img_args[4] = np.nanmin(a[a>0.0])
+        if img_args[5] == None:
+            img_args[5] = np.nanmax(a[a>0.0])
+
+
+        finn = camera_image(a, *img_args) # {event}, frame {frame}
+
+    elif im_type == "ani":
+        if save_im != None:
+            if save_im[-4:][0] == ".":
+                if save_im[-4:] not in [".gif", ".mp4"]:
+                    save_im = save_im[:-4] + ".gif" 
+            else:
+                save_im = save_im + ".gif"
+        a = np.array([arr_gen(wfs[event][l], fpms) for l in range(nss_p_ev)])
+        if img_args[4] == None:
+            img_args[4] = np.nanmin(a[a>0.0])
+        if img_args[5] == None:
+            img_args[5] = np.nanmax(a[a>0.0])
+        
+        finn = animate_frames(a, camera_image, other_args=img_args, interval=1000/ns_per_s, save = save_im, colormap = colormap)
+        if not display:
+            plt.close()
+            finn = [None, None]
+    
+    elif im_type == "time":
+        if save_im != None:
+            if save_im[-4:][0] == ".":
+                if save_im[-4:] not in [".png", ".jpg"]:
+                    save_im = save_im[:-4] + ".png" 
+            elif save_im[-5:][0] == ".":
+                if save_im[-5:] not in [".jpeg"]:
+                    save_im = save_im[:-5] + ".png"
+            else:
+                save_im = save_im + ".png"
+
+        wfs0a = np.moveaxis(np.array(wfs), 1, 3) # wfs[event][time][fpm][fee_ch] --> wfs[event][fpm][fee_ch][time] = voltage
+        ns_per_ev = wfs0a.shape[3]
+        wfs_fin = np.array([[[[np.asarray(np.argmax(wfs0a[ev][l][i]), dtype=float)] for i in range(wfs0a[ev].shape[1])] for l in range(wfs0a[ev].shape[0])] for ev in range(wfs0a.shape[0])])
+
+        wfs_fin = np.moveaxis(wfs_fin,3,1) # wfs[event][fpm][fee_ch][time]
+        a = arr_gen(wfs_fin[event][0], fpms)
+        img_args.append(save_im)
+        img_args.append(displaay)
+        # img_args[4] = None
+        # img_args[5] = None
+        if not_provided: img_args[6][1] = ["Peak time [ns]"]
+        if img_args[4] == None:
+            img_args[4] = np.nanmin(a[a>0.0])
+        if img_args[5] == None:
+            img_args[5] = np.nanmax(a[a>0.0])
+        img_args.append(colormap)
+        finn = camera_image(a, *img_args) # {event}, frame {frame}
+    elif im_type == "peak":
+        if save_im != None:
+            if save_im[-4:][0] == ".":
+                if save_im[-4:] not in [".png", ".jpg"]:
+                    save_im = save_im[:-4] + ".png" 
+            elif save_im[-5:][0] == ".":
+                if save_im[-5:] not in [".jpeg"]:
+                    save_im = save_im[:-5] + ".png"
+            else:
+                save_im = save_im + ".png"
+
+        wfs0a = np.moveaxis(np.array(wfs), 1, 3) # wfs[event][time][fpm][fee_ch] --> wfs[event][fpm][fee_ch][time] = voltage
+        ns_per_ev = wfs0a.shape[3]
+        wfs_fin = np.array([[[[peak(wfs0a[ev][l][i])] for i in range(wfs0a[ev].shape[1])] for l in range(wfs0a[ev].shape[0])] for ev in range(wfs0a.shape[0])])
+
+        wfs_fin = np.moveaxis(wfs_fin,3,1) # wfs[event][fpm][fee_ch][time]
+        a = arr_gen(wfs_fin[event][0], fpms)
+        img_args.append(save_im)
+        img_args.append(displaay)
+        img_args.append(colormap)
+        
+        if not_provided: 
+            img_args[6][1] = ["Peak amplitude [ADC counts]"]
+            img_args[4] = None
+            img_args[5] = None
+        if img_args[4] == None:
+            img_args[4] = np.nanmin(a[a>0.0])
+        if img_args[5] == None:
+            img_args[5] = np.nanmax(a[a>0.0])
+        
+        finn = camera_image(a, *img_args) # {event}, frame {frame}
+    else:
+        if save_im != None:
+            if save_im[-4:][0] == ".":
+                if save_im[-4:] not in [".png", ".jpg"]:
+                    save_im = save_im[:-4] + ".png" 
+            elif save_im[-5:][0] == ".":
+                if save_im[-5:] not in [".jpeg"]:
+                    save_im = save_im[:-5] + ".png"
+            else:
+                save_im = save_im + ".png"
+
+        wfs0a = np.moveaxis(np.array(wfs), 1, 3) # wfs[event][time][fpm][fee_ch] --> wfs[event][fpm][fee_ch][time] = voltage
+        ns_per_ev = wfs0a.shape[3]
+        wfs_fin = np.array([[[[peak(wfs0a[ev][l][i])] for i in range(wfs0a[ev].shape[1])] for l in range(wfs0a[ev].shape[0])] for ev in range(wfs0a.shape[0])])
+
+        wfs_fin = np.moveaxis(wfs_fin,3,1) # wfs[event][fpm][fee_ch][time]
+        a = arr_gen(wfs_fin[event][0], fpms)
+        img_args.append(save_im)
+        img_args.append(displaay)
+        img_args.append(colormap)
+        finn = camera_image(a, *img_args) # {event}, frame {frame}
+
+    return finn[0], finn[1], wfs
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("-dt", "--disp_type", help="Type of data run: camera, sector", default=default_display)
+    parser.add_argument("-nodisp", "--disp", help="whether to show image or animation", action="store_true")
+    parser.add_argument("-file", "--file", help="r0_file", default = None)
+    parser.add_argument("-save", "--save", help="path to save", default = None) 
+    parser.add_argument("-type", "--type", help="img or ani, for image or animation", default=default_image)
+    parser.add_argument("-r", "--run", help="run to see. Overridden by a -file input", default=None)
+    parser.add_argument("-sr", "--subrun", help="subrun to see. Overidden by a -file input", default="0")
+    parser.add_argument("-ev", "--event", help="Event to see", default=0)
+    parser.add_argument("-f", "--frame", help="Frame of event, if image", default=0)
+    args = parser.parse_args()
+
+    if args.file != None or args.run != None:
+        
+        colorbar_desc = {"peak": "Peak amplitude [ADC value]",
+                         "time": "Peak time [ns]",
+                         "ani": "Amplitude [ADC value]",
+                         "img": "Amplitude [ADC value]"
+                         }
+        img_argss =     {"peak": [4, pix_gridd, mod_gridd, sector_gridd, None, None],
+                         "time": [4, pix_gridd, mod_gridd, sector_gridd, None, None],
+                         "ani":  [4, pix_gridd, mod_gridd, sector_gridd, 200, None],
+                         "img":  [4, pix_gridd, mod_gridd, sector_gridd, 200, None],
+                         }
+        im_type = args.type
+        event = int(args.event)
+        frame = int(args.frame)
+        save_im = args.save
+        displaay = args.disp
+        disp_type = args.disp_type
+
+        if args.file != None:
+            path_to_file = args.file
+            title = "Event {0}".format(event)
+        else:
+            path_to_file = path_to_file_def.format(args.run, args.subrun)
+            title = "Run {0} subrun {1}, event {2}".format(args.run, args.subrun, event)
+
+        if im_type not in ["peak", "time", "ani", "img"]:
+            print(f"Unrecognized '{im_type}' image type. Using 'peak' display type")
+            im_type = "peak"
+        
+        img_args_f = img_argss[im_type]
+        img_args_f.append([title, colorbar_desc[im_type]])
+        display_event(path_to_file, im_type, disp_type, fpms_t, event, frame, save_im, displaay, img_args = img_args_f)
+        
+    else:
+        print("Provide path to r0 file with -file or run and subrun with -r and -sr")
+
+if __name__ == "__main__":
+    main()  

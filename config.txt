@@ -1,0 +1,13 @@
+module_config_path: ./module_config.csv
+run_file_path: /data/wipac/CTA/targetcdata/first_light/run{0}_subrun{1}_2block_afterTDel_r0.tio
+pixel_grid: False
+module_grid: False
+sector_grid: False
+default_display: sector
+default_image: peak
+empty_modules_nans: False
+title_font: 15
+colorbar_legend_font: 15
+colorbar_ticks_font: 15
+image_size: 6
+colorscheme: viridis
