@@ -44,6 +44,7 @@ config_properties_base = {"module_config_path": "./module_config.csv",
                         "title_font": "15",
                         "colorbar_legend_font": "15",
                         "colorbar_ticks_font": "15",
+                        "time_legend_font": "8",
                         "image_size": "6",
                         "colorscheme": "viridis",
                         }
@@ -99,6 +100,11 @@ try:
     colorbar_ticks_font = float(config_properties["colorbar_ticks_font"])
 except:
     colorbar_ticks_font = float(config_properties_base["colorbar_ticks_font"])
+
+try:
+    time_legend_font = float(config_properties["time_legend_font"])
+except:
+    time_legend_font = float(config_properties_base["time_legend_font"])
 
 try:
     image_size = float(config_properties["image_size"])
@@ -423,7 +429,7 @@ def animate_frames(arrays, plot_fn, other_args = [6, False, True, True, None, No
         0.45, -0.05,           # x, y in axes coordinates (top-left area)
         '',                    # starts empty
         transform=ax.transAxes,
-        fontsize=15*(other_args[0]/6),
+        fontsize=time_legend_font,
         verticalalignment='top',
         bbox=dict(boxstyle='round', facecolor='white', alpha=0.0)
     )
@@ -675,8 +681,8 @@ def main():
                          }
         img_argss =     {"peak": [4, pix_gridd, mod_gridd, sector_gridd, None, None],
                          "time": [4, pix_gridd, mod_gridd, sector_gridd, None, None],
-                         "ani":  [4, pix_gridd, mod_gridd, sector_gridd, 200, None],
-                         "img":  [4, pix_gridd, mod_gridd, sector_gridd, 200, None],
+                         "ani":  [4, pix_gridd, mod_gridd, sector_gridd, 150, None],
+                         "img":  [4, pix_gridd, mod_gridd, sector_gridd, 150, None],
                          }
         im_type = args.type
         event = int(args.event)
