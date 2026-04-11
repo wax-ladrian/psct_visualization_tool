@@ -47,6 +47,8 @@ config_properties_base = {"module_config_path": "./module_config.csv",
                         "time_legend_font": "8",
                         "image_size": "6",
                         "colorscheme": "viridis",
+                        "low_bound" : "250",
+                        "high_bound" : "None",
                         }
 
 try:
@@ -121,7 +123,38 @@ try:
 except:
     colorscheme_default = config_properties_base["colorscheme"]
 
+try:
+    low_bound = config_properties["low_bound"]
+except:
+    low_bound  = config_properties_base["low_bound"]
 
+try:
+    low_bound = float(low_bound)
+except:
+    low_bound = None
+
+try:
+    high_bound = config_properties["high_bound"]
+except:
+    high_bound  = config_properties_base["high_bound"]
+
+try:
+    high_bound = float(high_bound)
+except:
+    high_bound = None
+
+
+
+colorbar_desc = {"peak": "Peak amplitude [ADC value]",
+                         "time": "Peak time [ns]",
+                         "ani": "Amplitude [ADC value]",
+                         "img": "Amplitude [ADC value]"
+                         }
+img_argss =     {"peak": [4, pix_gridd, mod_gridd, sector_gridd, low_bound, high_bound],
+                "time": [4, pix_gridd, mod_gridd, sector_gridd, None, None],
+                "ani":  [4, pix_gridd, mod_gridd, sector_gridd, low_bound, high_bound],
+                "img":  [4, pix_gridd, mod_gridd, sector_gridd, low_bound, high_bound],
+                }
 
 fpms_t = ['7-21', '7-22', '7-23', '7-24', '7-15', '7-16', '7-17', '7-18', '7-19', '7-10', '7-11', '7-12', '7-13', '7-14', '7-5', '7-6', '7-7', '7-8', '7-9', '7-0', '7-1', '7-20', '7-2', '7-3', '7-4']  # Hardcoded. Can probably be automated by reading the active slots in the reader object?
 displaay = False
@@ -412,18 +445,8 @@ def animate_frames(arrays, plot_fn, other_args = [6, False, True, True, None, No
     -------
     fig, anim
     """
-    # Bootstrap with the first frame to get a properly configured fig/ax
-    # arr0 = np.zeros(shape=arrays[0].shape)
-    # arr0 = arr0.astype(float)
-    # arr0[:,:] = np.nan
-    # arrays = [arr0] + arrays
-    # if len(other_args) >= 5 and other_args[4] == None:
-    #     other_args[4] = np.min(arrays)
-    # if len(other_args) >= 6 and other_args[5] == None:
-    #     other_args[5] = np.max(arrays)
-    other_args.append(None)
-    other_args.append(False)
-    other_args.append(colormap)
+    other_args[7] = None
+    other_args[8] = False
     fig, ax = plot_fn(arrays[0], *other_args)
     time_text = ax.text(
         0.45, -0.05,           # x, y in axes coordinates (top-left area)
@@ -475,6 +498,7 @@ def display_event(path_to_file = None,
                   im_type = default_image, 
                   disp_type = default_display, 
                   fpms = fpms_t, 
+                  title = "",
                   event = 0, 
                   frame = 0, 
                   save_im = None, 
@@ -486,20 +510,20 @@ def display_event(path_to_file = None,
                   colormap = colorscheme_default):
     if disp_type == "minicam": disp_type = "sector"
     
-    if im_type == "img":
-        ani = False
-        img = True
-    elif im_type == "ani":
-        ani = True
-        img = False
-    else:
-        ani = False
-        img = True
+    if im_type not in ["peak", "time", "ani", "img"]:
+        raise Exception(f"ERROR: wrong image type '{im_type}', choose among: 'peak', 'time', 'ani', 'img'")
 
-    not_provided = False
+    img_args0 = img_argss[im_type].copy()
+
+    img_args0.append([title, colorbar_desc[im_type]])
     if img_args == None:
-        img_args = [4, False, False, False, None, None, [f"Event {event}", "Amplitude [ADC Value]"]]
-        not_provided = True
+        img_args = img_args0
+    else:
+        img_args = img_args[:6] + img_args0[-(len(img_args0)-len(img_args)):]
+        
+    img_args.append(save_im)
+    img_args.append(displaay)
+    img_args.append(colormap)
 
     # arr_gen = make_grid_sector
     if disp_type == "camera":
@@ -547,9 +571,6 @@ def display_event(path_to_file = None,
                 save_im = save_im + ".png"
 
         a = arr_gen(wfs[event][frame], fpms)
-        img_args.append(save_im)
-        img_args.append(displaay)
-        img_args.append(colormap)
         if img_args[4] == None:
             img_args[4] = np.nanmin(a[a>0.0])
         if img_args[5] == None:
@@ -593,16 +614,10 @@ def display_event(path_to_file = None,
 
         wfs_fin = np.moveaxis(wfs_fin,3,1) # wfs[event][fpm][fee_ch][time]
         a = arr_gen(wfs_fin[event][0], fpms)
-        img_args.append(save_im)
-        img_args.append(displaay)
-        # img_args[4] = None
-        # img_args[5] = None
-        if not_provided: img_args[6][1] = ["Peak time [ns]"]
         if img_args[4] == None:
             img_args[4] = np.nanmin(a[a>0.0])
         if img_args[5] == None:
             img_args[5] = np.nanmax(a[a>0.0])
-        img_args.append(colormap)
         finn = camera_image(a, *img_args) # {event}, frame {frame}
     elif im_type == "peak":
         if save_im != None:
@@ -621,19 +636,12 @@ def display_event(path_to_file = None,
 
         wfs_fin = np.moveaxis(wfs_fin,3,1) # wfs[event][fpm][fee_ch][time]
         a = arr_gen(wfs_fin[event][0], fpms)
-        img_args.append(save_im)
-        img_args.append(displaay)
-        img_args.append(colormap)
         
-        if not_provided: 
-            img_args[6][1] = ["Peak amplitude [ADC counts]"]
-            img_args[4] = None
-            img_args[5] = None
+
         if img_args[4] == None:
             img_args[4] = np.nanmin(a[a>0.0])
         if img_args[5] == None:
             img_args[5] = np.nanmax(a[a>0.0])
-        
         finn = camera_image(a, *img_args) # {event}, frame {frame}
     else:
         if save_im != None:
@@ -652,9 +660,6 @@ def display_event(path_to_file = None,
 
         wfs_fin = np.moveaxis(wfs_fin,3,1) # wfs[event][fpm][fee_ch][time]
         a = arr_gen(wfs_fin[event][0], fpms)
-        img_args.append(save_im)
-        img_args.append(displaay)
-        img_args.append(colormap)
         finn = camera_image(a, *img_args) # {event}, frame {frame}
 
     return finn[0], finn[1], wfs
@@ -679,11 +684,11 @@ def main():
                          "ani": "Amplitude [ADC value]",
                          "img": "Amplitude [ADC value]"
                          }
-        img_argss =     {"peak": [4, pix_gridd, mod_gridd, sector_gridd, None, None],
-                         "time": [4, pix_gridd, mod_gridd, sector_gridd, None, None],
-                         "ani":  [4, pix_gridd, mod_gridd, sector_gridd, 150, None],
-                         "img":  [4, pix_gridd, mod_gridd, sector_gridd, 150, None],
-                         }
+        img_argss =     {"peak": [4, pix_gridd, mod_gridd, sector_gridd, low_bound, high_bound],
+                        "time":  [4, pix_gridd, mod_gridd, sector_gridd, None, None],
+                        "ani":   [4, pix_gridd, mod_gridd, sector_gridd, low_bound, high_bound],
+                        "img":   [4, pix_gridd, mod_gridd, sector_gridd, low_bound, high_bound],
+                        }
         im_type = args.type
         event = int(args.event)
         frame = int(args.frame)
