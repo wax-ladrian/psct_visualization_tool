@@ -6,11 +6,11 @@ sector_grid: False
 default_display: sector
 default_image: peak
 empty_modules_nans: False
-title_font: 15
-colorbar_legend_font: 15
-colorbar_ticks_font: 15
-time_legend_font: 10
+title_font: 5
+colorbar_legend_font: 5
+colorbar_ticks_font: 5
+time_legend_font: 5
 image_size: 6
-low_bound: 600
+low_bound: None
 high_bound: None
 colorscheme: viridis

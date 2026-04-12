@@ -424,7 +424,7 @@ def camera_image(a, size = image_size, pixel_outline = pix_gridd, module_outline
     cbar = plt.colorbar(im, ax=ax,)
     cbar.set_label(label=titles[1], fontsize = colorbar_legend_font)
     # cbar.set_label(label=titles[1])
-    cbar.ax.tick_params(labelsize=colorbar_ticks_font)
+    cbar.ax.tick_params(labelsize=colorbar_ticks_font, length=colorbar_ticks_font/2, width=colorbar_ticks_font/6)
     # plt.tight_layout()
     if show:
         plt.show()
@@ -499,6 +499,7 @@ def display_event(path_to_file = None,
                   disp_type = default_display, 
                   fpms = fpms_t, 
                   title = "",
+                  font = None,
                   event = 0, 
                   frame = 0, 
                   save_im = None, 
@@ -510,6 +511,17 @@ def display_event(path_to_file = None,
                   colormap = colorscheme_default):
     if disp_type == "minicam": disp_type = "sector"
     
+    if font != None:
+        global title_font
+        global colorbar_legend_font
+        global colorbar_ticks_font
+        global time_legend_font
+        title_font = font
+        colorbar_legend_font = font
+        colorbar_ticks_font = font
+        time_legend_font = font
+
+
     if im_type not in ["peak", "time", "ani", "img"]:
         raise Exception(f"ERROR: wrong image type '{im_type}', choose among: 'peak', 'time', 'ani', 'img'")
 
@@ -519,7 +531,7 @@ def display_event(path_to_file = None,
     if img_args == None:
         img_args = img_args0
     else:
-        img_args = img_args[:6] + img_args0[-(len(img_args0)-len(img_args)):]
+        img_args = img_args[:6] + img_args0[-(len(img_args0)-min(len(img_args), 6)):]
         
     img_args.append(save_im)
     img_args.append(displaay)
@@ -540,14 +552,14 @@ def display_event(path_to_file = None,
             reader_r0 = target_io.WaveformArrayReader(path_to_file)
         nss_p_ev = reader_r0.fNSamples
         nev_fil = reader_r0.fNEvents
-        try:
+        if not reader_r0.fR1:
             wfs_r0 = [np.zeros((reader_r0.fNPixels, reader_r0.fNSamples), dtype=np.ushort) for _ in range(reader_r0.fNEvents)]
             for i in range(reader_r0.fNEvents):
                 reader_r0.GetR0Event(i, wfs_r0[i])
-        except:
+        else:
             wfs_r0 = [np.zeros((reader_r0.fNPixels, reader_r0.fNSamples), dtype=np.float32) for _ in range(reader_r0.fNEvents)]
             for i in range(reader_r0.fNEvents):
-                reader_r0.GetR0Event(i, wfs_r0[i])
+                reader_r0.GetR1Event(i, wfs_r0[i])
 
         wfs = prep_lists(wfs_r0)
         del reader_r0
@@ -608,12 +620,13 @@ def display_event(path_to_file = None,
             else:
                 save_im = save_im + ".png"
 
-        wfs0a = np.moveaxis(np.array(wfs), 1, 3) # wfs[event][time][fpm][fee_ch] --> wfs[event][fpm][fee_ch][time] = voltage
-        ns_per_ev = wfs0a.shape[3]
-        wfs_fin = np.array([[[[np.asarray(np.argmax(wfs0a[ev][l][i]), dtype=float)] for i in range(wfs0a[ev].shape[1])] for l in range(wfs0a[ev].shape[0])] for ev in range(wfs0a.shape[0])])
+        wf = wfs[event]
+        wfs0a = np.moveaxis(np.array(wf), 0, 2) # wfs[event][time][fpm][fee_ch] --> wfs[event][fpm][fee_ch][time] = voltage
+        ns_per_ev = wfs0a.shape[2]
+        wfs_fin = np.array([[[np.asarray(np.argmax(wfs0a[l][i]), dtype=float)] for i in range(wfs0a.shape[1])] for l in range(wfs0a.shape[0])])
 
-        wfs_fin = np.moveaxis(wfs_fin,3,1) # wfs[event][fpm][fee_ch][time]
-        a = arr_gen(wfs_fin[event][0], fpms)
+        wfs_fin = np.moveaxis(wfs_fin,2,0) # wfs[event][fpm][fee_ch][time]
+        a = arr_gen(wfs_fin[0], fpms)
         if img_args[4] == None:
             img_args[4] = np.nanmin(a[a>0.0])
         if img_args[5] == None:
@@ -629,13 +642,13 @@ def display_event(path_to_file = None,
                     save_im = save_im[:-5] + ".png"
             else:
                 save_im = save_im + ".png"
+        wf = wfs[event]
+        wfs0a = np.moveaxis(np.array(wf), 0, 2) # wfs[event][time][fpm][fee_ch] --> wfs[event][fpm][fee_ch][time] = voltage
+        ns_per_ev = wfs0a.shape[2]
+        wfs_fin = np.array([[[peak(wfs0a[l][i])] for i in range(wfs0a.shape[1])] for l in range(wfs0a.shape[0])])
 
-        wfs0a = np.moveaxis(np.array(wfs), 1, 3) # wfs[event][time][fpm][fee_ch] --> wfs[event][fpm][fee_ch][time] = voltage
-        ns_per_ev = wfs0a.shape[3]
-        wfs_fin = np.array([[[[peak(wfs0a[ev][l][i])] for i in range(wfs0a[ev].shape[1])] for l in range(wfs0a[ev].shape[0])] for ev in range(wfs0a.shape[0])])
-
-        wfs_fin = np.moveaxis(wfs_fin,3,1) # wfs[event][fpm][fee_ch][time]
-        a = arr_gen(wfs_fin[event][0], fpms)
+        wfs_fin = np.moveaxis(wfs_fin,2,0) # wfs[event][fpm][fee_ch][time]
+        a = arr_gen(wfs_fin[0], fpms)
         
 
         if img_args[4] == None:
