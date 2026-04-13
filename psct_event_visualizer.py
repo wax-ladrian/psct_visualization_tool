@@ -605,7 +605,11 @@ def display_event(path_to_file = None,
     
     if wfs == None:
         if reader_r0 == None:
-            reader_r0 = target_io.WaveformArrayReader(path_to_file)
+            checks = glob.glob(path_to_file)
+            if len(checks) > 0:
+                reader_r0 = target_io.WaveformArrayReader(path_to_file)
+            else:
+                raise Exception(f"File '{path_to_file}' does not exist.")
         nss_p_ev = reader_r0.fNSamples
         nev_fil = reader_r0.fNEvents
         if not reader_r0.fR1:
