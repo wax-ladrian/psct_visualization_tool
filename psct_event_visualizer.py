@@ -669,7 +669,7 @@ def display_event(path_to_file = None,
         if img_args[5] == None:
             img_args[5] = np.nanmax(a[a>0.0])
         
-        finn = animate_frames(a, camera_image, other_args=img_args, interval=1000/ns_per_s, save = save_im, colormap = colormap)
+        finn = animate_frames(a, camera_image, other_args=img_args, interval=1000/ns_per_s, save = save_im)
         if not display:
             plt.close()
             finn = [None, None]
