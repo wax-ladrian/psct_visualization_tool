@@ -57,114 +57,132 @@ config_properties_base = {"module_config_path": "./module_config.csv",
                         "charge_baseline_subtraction": "False"
                         }
 
-try:
-    config_properties = load_config("./config.txt")
-except:
-    print("No config file found. Loading standards")
-    config_properties = config_properties_base
+def load_config_objects():
+    global config_properties
+    try:
+        config_properties = load_config("./config.txt")
+    except:
+        print("No config file found. Loading standards")
+        config_properties = config_properties_base
 
-## LOADING PROPERTIES
-try:
-    make_nans = config_properties["empty_modules_nans"] == "True"
-except:
-    make_nans = config_properties_base["empty_modules_nans"] == "True"
+    ## LOADING PROPERTIES
+    global make_nans
+    try:
+        make_nans = config_properties["empty_modules_nans"] == "True"
+    except:
+        make_nans = config_properties_base["empty_modules_nans"] == "True"
 
-try:
-    pix_gridd = config_properties["pixel_grid"] == "True"
-except:
-    pix_gridd = config_properties_base["pixel_grid"] == "True"
+    global pix_gridd
+    try:
+        pix_gridd = config_properties["pixel_grid"] == "True"
+    except:
+        pix_gridd = config_properties_base["pixel_grid"] == "True"
 
-try:
-    mod_gridd = config_properties["module_grid"] == "True"
-except:
-    mod_gridd = config_properties_base["module_grid"] == "True"
+    global mod_gridd
+    try:
+        mod_gridd = config_properties["module_grid"] == "True"
+    except:
+        mod_gridd = config_properties_base["module_grid"] == "True"
 
-try:
-    sector_gridd = config_properties["sector_grid"] == "True"
-except:
-    sector_gridd = config_properties_base["sector_grid"] == "True"
+    global sector_gridd
+    try:
+        sector_gridd = config_properties["sector_grid"] == "True"
+    except:
+        sector_gridd = config_properties_base["sector_grid"] == "True"
 
-try:
-    default_display = config_properties["default_display"]
-except:
-    default_display = config_properties_base["default_display"]
+    global default_display
+    try:
+        default_display = config_properties["default_display"]
+    except:
+        default_display = config_properties_base["default_display"]
 
-try:
-    default_image = config_properties["default_image"]
-except:
-    default_image = config_properties_base["default_image"]
+    global default_image
+    try:
+        default_image = config_properties["default_image"]
+    except:
+        default_image = config_properties_base["default_image"]
 
-try:
-    title_font = float(config_properties["title_font"])
-except:
-    title_font = float(config_properties_base["title_font"])
+    global title_font
+    try:
+        title_font = float(config_properties["title_font"])
+    except:
+        title_font = float(config_properties_base["title_font"])
 
-try:
-    colorbar_legend_font = float(config_properties["colorbar_legend_font"])
-except:
-    colorbar_legend_font = float(config_properties_base["colorbar_legend_font"])
+    global colorbar_legend_font
+    try:
+        colorbar_legend_font = float(config_properties["colorbar_legend_font"])
+    except:
+        colorbar_legend_font = float(config_properties_base["colorbar_legend_font"])
 
-try:
-    colorbar_ticks_font = float(config_properties["colorbar_ticks_font"])
-except:
-    colorbar_ticks_font = float(config_properties_base["colorbar_ticks_font"])
+    global colorbar_ticks_font
+    try:
+        colorbar_ticks_font = float(config_properties["colorbar_ticks_font"])
+    except:
+        colorbar_ticks_font = float(config_properties_base["colorbar_ticks_font"])
 
-try:
-    time_legend_font = float(config_properties["time_legend_font"])
-except:
-    time_legend_font = float(config_properties_base["time_legend_font"])
+    global time_legend_font
+    try:
+        time_legend_font = float(config_properties["time_legend_font"])
+    except:
+        time_legend_font = float(config_properties_base["time_legend_font"])
 
-try:
-    image_size = float(config_properties["image_size"])
-except:
-    image_size = float(config_properties_base["image_size"])
+    global image_size
+    try:
+        image_size = float(config_properties["image_size"])
+    except:
+        image_size = float(config_properties_base["image_size"])
 
-try:
-    path_to_file_def = config_properties["run_file_path"] #.format(run, subrun)
-except:
-    path_to_file_def = config_properties_base["run_file_path"] #.format(run, subrun)
+    global path_to_file_def
+    try:
+        path_to_file_def = config_properties["run_file_path"] #.format(run, subrun)
+    except:
+        path_to_file_def = config_properties_base["run_file_path"] #.format(run, subrun)
 
-try:
-    colorscheme_default = config_properties["colorscheme"]
-except:
-    colorscheme_default = config_properties_base["colorscheme"]
+    global colorscheme_default
+    try:
+        colorscheme_default = config_properties["colorscheme"]
+    except:
+        colorscheme_default = config_properties_base["colorscheme"]
 
-try:
-    low_bound = config_properties["low_bound"]
-except:
-    low_bound  = config_properties_base["low_bound"]
+    global low_bound
+    try:
+        low_bound = config_properties["low_bound"]
+    except:
+        low_bound  = config_properties_base["low_bound"]
 
-try:
-    low_bound = float(low_bound)
-except:
-    low_bound = None
+    try:
+        low_bound = float(low_bound)
+    except:
+        low_bound = None
 
-try:
-    high_bound = config_properties["high_bound"]
-except:
-    high_bound  = config_properties_base["high_bound"]
+    global high_bound
+    try:
+        high_bound = config_properties["high_bound"]
+    except:
+        high_bound  = config_properties_base["high_bound"]
 
-try:
-    high_bound = float(high_bound)
-except:
-    high_bound = None
+    try:
+        high_bound = float(high_bound)
+    except:
+        high_bound = None
 
-try:
-    charge_window = config_properties["charge_window"]
-except:
-    charge_window  = config_properties_base["charge_window"]
+    global charge_window
+    try:
+        charge_window = config_properties["charge_window"]
+    except:
+        charge_window  = config_properties_base["charge_window"]
 
-try:
-    charge_baseline_subtraction = config_properties["charge_baseline_subtraction"] == "True"
-except:
-    charge_baseline_subtraction = config_properties_base["charge_baseline_subtraction"] == "True"
+    try:
+        charge_window = int(charge_window)
+    except:
+        charge_window  = int(config_properties_base["charge_window"])
+    global charge_baseline_subtraction
+    try:
+        charge_baseline_subtraction = config_properties["charge_baseline_subtraction"] == "True"
+    except:
+        charge_baseline_subtraction = config_properties_base["charge_baseline_subtraction"] == "True"
 
-try:
-    charge_window = int(charge_window)
-except:
-    charge_window  = int(config_properties_base["charge_window"])
-
-
+load_config_objects()
 
 colorbar_desc = {"peak": "Peak amplitude [ADC value]",
                 "time": "Peak time [ns]",
@@ -176,9 +194,9 @@ charge_low_bound = None
 charge_high_bound = None
 
 if low_bound != None:
-    charge_low_bound = 2*charge_window*low_bound
+    charge_low_bound = charge_window*low_bound
 if high_bound != None:
-    charge_high_bound = 2*charge_window*high_bound
+    charge_high_bound = charge_window*high_bound
 img_argss =     {"peak": [image_size, pix_gridd, mod_gridd, sector_gridd, low_bound, high_bound],
                 "time": [image_size, pix_gridd, mod_gridd, sector_gridd, None, None],
                 "ani":  [image_size, pix_gridd, mod_gridd, sector_gridd, low_bound, high_bound],
@@ -186,6 +204,8 @@ img_argss =     {"peak": [image_size, pix_gridd, mod_gridd, sector_gridd, low_bo
                 "charge":  [image_size, pix_gridd, mod_gridd, sector_gridd, charge_low_bound, charge_high_bound],
                 }
 
+fpms_t = ['7-21', '7-22', '7-23', '7-24', '7-15', '7-16', '7-17', '7-18', '7-19', '7-10', '7-11', '7-12', '7-13', '7-14', '7-5', '7-6', '7-7', '7-8', '7-9', '7-0', '7-1', '7-20', '7-2', '7-3', '7-4']  # Hardcoded. Can probably be automated by reading the active slots in the reader object?
+displaay = False
 
 ######## DO NOT CHANGE THIS MAPPING
 
@@ -211,15 +231,6 @@ def load_csv(path):
             result.setdefault(column, []).append(value)
     return result
 
-def load_config(filepath):
-    result = {}
-    with open(filepath, 'r') as f:
-        for line in f:
-            line = line.strip()
-            if line:
-                key, value = line.split(':', 1)
-                result[key.strip()] = value.strip()
-    return result
 
 def CTC_lab_im_map():
     """
@@ -292,9 +303,9 @@ def peak(arr):
 
 def charge(arr, window = charge_window):
     peak_pos = np.argmax(arr)
-    charge = np.sum(arr[max(0,peak_pos-window):min(len(arr)+1,peak_pos+window+1)])
+    charge = np.sum(arr[max(0,peak_pos-int(window/2)):min(len(arr)+1,peak_pos+int(window/2)+1)])
     if charge_baseline_subtraction:
-        charge = charge - (min(len(arr)+1,peak_pos+window+1) - max(0,peak_pos-window))*np.median(arr)
+        charge = charge - (min(len(arr)+1,peak_pos+int(window/2)+1) - max(0,peak_pos-int(window/2)))*np.median(arr)
     
     return charge
 
@@ -413,7 +424,7 @@ def make_grid_camera(valss, fpms,  a = None, grid_ind = grid_ind0, smart=smart_m
         a = make_grid_sector(valss, fpms, a, x0, y0, grid_ind = grid_ind, smart = smart)
     return np.array(a)
 
-def camera_image(a, size = image_size, pixel_outline = pix_gridd, module_outline = mod_gridd, sector_outline = sector_gridd, vmin = 0, vmax = 800, titles = ["Event", "ADC Value"], save = None, show = displaay, colormap = colorscheme_default):
+def camera_image(a, size = image_size, pixel_outline = pix_gridd, module_outline = mod_gridd, sector_outline = sector_gridd, vmin = low_bound, vmax = high_bound, titles = ["Event", "ADC Value"], save = None, show = displaay, colormap = colorscheme_default):
     # a = np.transpose(a)
     fig, ax = plt.subplots(figsize=(size*1.2, size))
     # if vmin == None:
@@ -469,7 +480,7 @@ def camera_image(a, size = image_size, pixel_outline = pix_gridd, module_outline
     # plt.close()
     return fig, ax
 
-def animate_frames(arrays, plot_fn, other_args = img_argss["ani"] + [["", colorbar_desc["ani"]], None, False], interval=250, save = None, colormap = 'viridis'):
+def animate_frames(arrays, plot_fn, other_args = img_argss["ani"] + [["", colorbar_desc["ani"]], None, False], interval=250, save = None):
     """
     Parameters
     ----------
@@ -521,18 +532,15 @@ def prep_lists(wfs_r0):
     events = []
     for wf in wfs_r0:
         wf = np.transpose(wf)
-        # for l in range(wf.shape[0]):
         wf = wf.astype(float)
-        # wf[:, -5*64:] = np.nan
-        # print(wf[0][-5*64-1:])
         wf = wf.reshape(wf.shape[0], wf.shape[1] // 64, 64)
 
         events.append(wf)
     return events
 
 def display_event(path_to_file = None, 
-                  im_type = default_image, 
-                  disp_type = default_display, 
+                  im_type = None, 
+                  disp_type = None, 
                   fpms = fpms_t, 
                   title = "",
                   font = None,
@@ -544,7 +552,18 @@ def display_event(path_to_file = None,
                   wfs = None, 
                   ns_per_s = 20, 
                   img_args = None,
-                  colormap = colorscheme_default):
+                  colorscheme = None,
+                  colormap = None):
+    load_config_objects()
+
+    if im_type == None:
+        im_type = default_image
+    if disp_type == None:
+        disp_type = default_display
+    if colormap == None:
+        colormap = colorscheme_default
+    if colorscheme != None:
+        colormap = colorscheme
     if disp_type == "minicam": disp_type = "sector"
     
     if font != None:
@@ -691,7 +710,7 @@ def display_event(path_to_file = None,
         wf = wfs[event]
         wfs0a = np.moveaxis(np.array(wf), 0, 2) # wfs[event][time][fpm][fee_ch] --> wfs[event][fpm][fee_ch][time] = voltage
         ns_per_ev = wfs0a.shape[2]
-        wfs_fin = np.array([[[charge(wfs0a[l][i])] for i in range(wfs0a.shape[1])] for l in range(wfs0a.shape[0])])
+        wfs_fin = np.array([[[charge(wfs0a[l][i], window = charge_window)] for i in range(wfs0a.shape[1])] for l in range(wfs0a.shape[0])])
 
         wfs_fin = np.moveaxis(wfs_fin,2,0) # wfs[event][fpm][fee_ch][time]
         a = arr_gen(wfs_fin[0], fpms)
