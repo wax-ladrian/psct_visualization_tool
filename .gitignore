@@ -2,3 +2,9 @@
 *.jpeg
 *.gif
 config.txt
+tutorial_folder/psct_event_visualizer.py
+tutorial_folder/config.txt
+__pycache__/*
+tutorial_folder/__pycache__*
+tutorial_folder/*.gif
+tutorial_folder/*.png

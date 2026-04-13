@@ -4,7 +4,7 @@
 
 
 import numpy as np
-from scipy.optimize import curve_fit
+# from scipy.optimize import curve_fit
 import pandas as pd
 import target_io
 
@@ -14,15 +14,19 @@ import matplotlib.pyplot as plt
 from matplotlib import colormaps
 from matplotlib.ticker import PercentFormatter
 import matplotlib.animation as animation
+import glob
 
-import seaborn as sns
+# import seaborn as sns
 import argparse
 
-import os
+# import os
 import csv
 
 pxs_p_quad = 16
 quads_p_module = 4
+
+fpms_t = ['7-21', '7-22', '7-23', '7-24', '7-15', '7-16', '7-17', '7-18', '7-19', '7-10', '7-11', '7-12', '7-13', '7-14', '7-5', '7-6', '7-7', '7-8', '7-9', '7-0', '7-1', '7-20', '7-2', '7-3', '7-4']  # Hardcoded. Can probably be automated by reading the active slots in the reader object?
+displaay = False
 
 def load_config(filepath):
     result = {}
@@ -49,6 +53,8 @@ config_properties_base = {"module_config_path": "./module_config.csv",
                         "colorscheme": "viridis",
                         "low_bound" : "250",
                         "high_bound" : "None",
+                        "charge_window": "3",
+                        "charge_baseline_subtraction": "False"
                         }
 
 try:
@@ -143,21 +149,43 @@ try:
 except:
     high_bound = None
 
+try:
+    charge_window = config_properties["charge_window"]
+except:
+    charge_window  = config_properties_base["charge_window"]
+
+try:
+    charge_baseline_subtraction = config_properties["charge_baseline_subtraction"] == "True"
+except:
+    charge_baseline_subtraction = config_properties_base["charge_baseline_subtraction"] == "True"
+
+try:
+    charge_window = int(charge_window)
+except:
+    charge_window  = int(config_properties_base["charge_window"])
+
 
 
 colorbar_desc = {"peak": "Peak amplitude [ADC value]",
-                         "time": "Peak time [ns]",
-                         "ani": "Amplitude [ADC value]",
-                         "img": "Amplitude [ADC value]"
+                "time": "Peak time [ns]",
+                "ani": "Amplitude [ADC value]",
+                "img": "Amplitude [ADC value]",
+                "charge": "Charge [ADC*ns]"
                          }
-img_argss =     {"peak": [4, pix_gridd, mod_gridd, sector_gridd, low_bound, high_bound],
-                "time": [4, pix_gridd, mod_gridd, sector_gridd, None, None],
-                "ani":  [4, pix_gridd, mod_gridd, sector_gridd, low_bound, high_bound],
-                "img":  [4, pix_gridd, mod_gridd, sector_gridd, low_bound, high_bound],
+charge_low_bound = None
+charge_high_bound = None
+
+if low_bound != None:
+    charge_low_bound = 2*charge_window*low_bound
+if high_bound != None:
+    charge_high_bound = 2*charge_window*high_bound
+img_argss =     {"peak": [image_size, pix_gridd, mod_gridd, sector_gridd, low_bound, high_bound],
+                "time": [image_size, pix_gridd, mod_gridd, sector_gridd, None, None],
+                "ani":  [image_size, pix_gridd, mod_gridd, sector_gridd, low_bound, high_bound],
+                "img":  [image_size, pix_gridd, mod_gridd, sector_gridd, low_bound, high_bound],
+                "charge":  [image_size, pix_gridd, mod_gridd, sector_gridd, charge_low_bound, charge_high_bound],
                 }
 
-fpms_t = ['7-21', '7-22', '7-23', '7-24', '7-15', '7-16', '7-17', '7-18', '7-19', '7-10', '7-11', '7-12', '7-13', '7-14', '7-5', '7-6', '7-7', '7-8', '7-9', '7-0', '7-1', '7-20', '7-2', '7-3', '7-4']  # Hardcoded. Can probably be automated by reading the active slots in the reader object?
-displaay = False
 
 ######## DO NOT CHANGE THIS MAPPING
 
@@ -261,6 +289,14 @@ fee_mapping0 = fee_mapping()
 
 def peak(arr):
     return np.max(arr)
+
+def charge(arr, window = charge_window):
+    peak_pos = np.argmax(arr)
+    charge = np.sum(arr[max(0,peak_pos-window):min(len(arr)+1,peak_pos+window+1)])
+    if charge_baseline_subtraction:
+        charge = charge - (min(len(arr)+1,peak_pos+window+1) - max(0,peak_pos-window))*np.median(arr)
+    
+    return charge
 
 def make_grid_module(vals, a = None, x0 = 0, y0 = 0, upsideup = True, grid_ind = grid_ind0, smart = smart_mapping0):
 # grid_ind = CTC_lab_im_map()
@@ -433,7 +469,7 @@ def camera_image(a, size = image_size, pixel_outline = pix_gridd, module_outline
     # plt.close()
     return fig, ax
 
-def animate_frames(arrays, plot_fn, other_args = [6, False, True, True, None, None, ["Event", "ADC Value"]], interval=250, save = None, colormap = 'viridis'):
+def animate_frames(arrays, plot_fn, other_args = img_argss["ani"] + [["", colorbar_desc["ani"]], None, False], interval=250, save = None, colormap = 'viridis'):
     """
     Parameters
     ----------
@@ -522,8 +558,28 @@ def display_event(path_to_file = None,
         time_legend_font = font
 
 
-    if im_type not in ["peak", "time", "ani", "img"]:
-        raise Exception(f"ERROR: wrong image type '{im_type}', choose among: 'peak', 'time', 'ani', 'img'")
+    if im_type not in ["peak", "time", "ani", "img", "charge"]:
+        raise Exception(f"ERROR: wrong image type '{im_type}', choose among: 'peak', 'time', 'ani', 'img', 'charge'")
+
+    if save_im != None:
+        if im_type in ["img", "time", "peak", "charge"]:
+
+            if save_im[-4:][0] == ".":
+                if save_im[-4:] not in [".png", ".jpg"]:
+                    save_im = save_im[:-4] + ".png" 
+            elif save_im[-5:][0] == ".":
+                if save_im[-5:] not in [".jpeg"]:
+                    save_im = save_im[:-5] + ".png"
+            else:
+                save_im = save_im + ".png"
+        elif im_type in ["ani"]:
+
+            if save_im[-4:][0] == ".":
+                if save_im[-4:] not in [".gif", ".mp4"]:
+                    save_im = save_im[:-4] + ".gif" 
+            else:
+                save_im = save_im + ".gif"
+
 
     img_args0 = img_argss[im_type].copy()
 
@@ -572,15 +628,6 @@ def display_event(path_to_file = None,
     frame = frame % nss_p_ev #ns
 
     if im_type == "img":
-        if save_im != None:
-            if save_im[-4:][0] == ".":
-                if save_im[-4:] not in [".png", ".jpg"]:
-                    save_im = save_im[:-4] + ".png" 
-            elif save_im[-5:][0] == ".":
-                if save_im[-5:] not in [".jpeg"]:
-                    save_im = save_im[:-5] + ".png"
-            else:
-                save_im = save_im + ".png"
 
         a = arr_gen(wfs[event][frame], fpms)
         if img_args[4] == None:
@@ -592,12 +639,7 @@ def display_event(path_to_file = None,
         finn = camera_image(a, *img_args) # {event}, frame {frame}
 
     elif im_type == "ani":
-        if save_im != None:
-            if save_im[-4:][0] == ".":
-                if save_im[-4:] not in [".gif", ".mp4"]:
-                    save_im = save_im[:-4] + ".gif" 
-            else:
-                save_im = save_im + ".gif"
+
         a = np.array([arr_gen(wfs[event][l], fpms) for l in range(nss_p_ev)])
         if img_args[4] == None:
             img_args[4] = np.nanmin(a[a>0.0])
@@ -610,15 +652,6 @@ def display_event(path_to_file = None,
             finn = [None, None]
     
     elif im_type == "time":
-        if save_im != None:
-            if save_im[-4:][0] == ".":
-                if save_im[-4:] not in [".png", ".jpg"]:
-                    save_im = save_im[:-4] + ".png" 
-            elif save_im[-5:][0] == ".":
-                if save_im[-5:] not in [".jpeg"]:
-                    save_im = save_im[:-5] + ".png"
-            else:
-                save_im = save_im + ".png"
 
         wf = wfs[event]
         wfs0a = np.moveaxis(np.array(wf), 0, 2) # wfs[event][time][fpm][fee_ch] --> wfs[event][fpm][fee_ch][time] = voltage
@@ -632,16 +665,9 @@ def display_event(path_to_file = None,
         if img_args[5] == None:
             img_args[5] = np.nanmax(a[a>0.0])
         finn = camera_image(a, *img_args) # {event}, frame {frame}
+    
     elif im_type == "peak":
-        if save_im != None:
-            if save_im[-4:][0] == ".":
-                if save_im[-4:] not in [".png", ".jpg"]:
-                    save_im = save_im[:-4] + ".png" 
-            elif save_im[-5:][0] == ".":
-                if save_im[-5:] not in [".jpeg"]:
-                    save_im = save_im[:-5] + ".png"
-            else:
-                save_im = save_im + ".png"
+
         wf = wfs[event]
         wfs0a = np.moveaxis(np.array(wf), 0, 2) # wfs[event][time][fpm][fee_ch] --> wfs[event][fpm][fee_ch][time] = voltage
         ns_per_ev = wfs0a.shape[2]
@@ -656,16 +682,23 @@ def display_event(path_to_file = None,
         if img_args[5] == None:
             img_args[5] = np.nanmax(a[a>0.0])
         finn = camera_image(a, *img_args) # {event}, frame {frame}
+    elif im_type == "charge":
+
+        wf = wfs[event]
+        wfs0a = np.moveaxis(np.array(wf), 0, 2) # wfs[event][time][fpm][fee_ch] --> wfs[event][fpm][fee_ch][time] = voltage
+        ns_per_ev = wfs0a.shape[2]
+        wfs_fin = np.array([[[charge(wfs0a[l][i])] for i in range(wfs0a.shape[1])] for l in range(wfs0a.shape[0])])
+
+        wfs_fin = np.moveaxis(wfs_fin,2,0) # wfs[event][fpm][fee_ch][time]
+        a = arr_gen(wfs_fin[0], fpms)
+        
+
+        if img_args[4] == None:
+            img_args[4] = np.nanmin(a[a>0.0])
+        if img_args[5] == None:
+            img_args[5] = np.nanmax(a[a>0.0])
+        finn = camera_image(a, *img_args) # {event}, frame {frame}
     else:
-        if save_im != None:
-            if save_im[-4:][0] == ".":
-                if save_im[-4:] not in [".png", ".jpg"]:
-                    save_im = save_im[:-4] + ".png" 
-            elif save_im[-5:][0] == ".":
-                if save_im[-5:] not in [".jpeg"]:
-                    save_im = save_im[:-5] + ".png"
-            else:
-                save_im = save_im + ".png"
 
         wfs0a = np.moveaxis(np.array(wfs), 1, 3) # wfs[event][time][fpm][fee_ch] --> wfs[event][fpm][fee_ch][time] = voltage
         ns_per_ev = wfs0a.shape[3]
@@ -679,16 +712,17 @@ def display_event(path_to_file = None,
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("-dt", "--disp_type", help="Type of data run: camera, sector", default=default_display)
-    parser.add_argument("-nodisp", "--disp", help="whether to show image or animation", action="store_true")
     parser.add_argument("-file", "--file", help="r0_file", default = None)
-    parser.add_argument("-save", "--save", help="path to save", default = None) 
-    parser.add_argument("-type", "--type", help="img or ani, for image or animation", default=default_image)
     parser.add_argument("-r", "--run", help="run to see. Overridden by a -file input", default=None)
     parser.add_argument("-sr", "--subrun", help="subrun to see. Overidden by a -file input", default="0")
     parser.add_argument("-ev", "--event", help="Event to see", default=0)
+    parser.add_argument("-type", "--type", help="img or ani, for image or animation", default=default_image)
     parser.add_argument("-f", "--frame", help="Frame of event, if image", default=0)
+    parser.add_argument("-dt", "--disp_type", help="Type of data run: camera, sector", default=default_display)
+    parser.add_argument("-display", "--disp", help="whether to show image or animation", action="store_true")
+    parser.add_argument("-save", "--save", help="path to save", default = None) 
     args = parser.parse_args()
+
 
     if args.file != None or args.run != None:
         
@@ -697,10 +731,10 @@ def main():
                          "ani": "Amplitude [ADC value]",
                          "img": "Amplitude [ADC value]"
                          }
-        img_argss =     {"peak": [4, pix_gridd, mod_gridd, sector_gridd, low_bound, high_bound],
-                        "time":  [4, pix_gridd, mod_gridd, sector_gridd, None, None],
-                        "ani":   [4, pix_gridd, mod_gridd, sector_gridd, low_bound, high_bound],
-                        "img":   [4, pix_gridd, mod_gridd, sector_gridd, low_bound, high_bound],
+        img_argss =     {"peak": [image_size, pix_gridd, mod_gridd, sector_gridd, low_bound, high_bound],
+                        "time":  [image_size, pix_gridd, mod_gridd, sector_gridd, None, None],
+                        "ani":   [image_size, pix_gridd, mod_gridd, sector_gridd, low_bound, high_bound],
+                        "img":   [image_size, pix_gridd, mod_gridd, sector_gridd, low_bound, high_bound],
                         }
         im_type = args.type
         event = int(args.event)
@@ -711,10 +745,23 @@ def main():
 
         if args.file != None:
             path_to_file = args.file
+            path_to_file = glob.glob(path_to_file)
+            if len(path_to_file) == 0:
+                raise Exception(f"File '{args.file}' not found.")
+            else:
+                path_to_file = path_to_file[-1]
             title = "Event {0}".format(event)
         else:
-            path_to_file = path_to_file_def.format(args.run, args.subrun)
-            title = "Run {0} subrun {1}, event {2}".format(args.run, args.subrun, event)
+            path_to_file = path_to_file_def.format(args.run, args.subrun, "*")
+            path_to_file = glob.glob(path_to_file)
+            if len(path_to_file) == 0:
+                raise Exception(f"No R0 or R1 file of the form '{path_to_file_def.format(args.run, args.subrun, '*')}' found.")
+            else:
+                path_to_file = path_to_file[-1]
+                if len(path_to_file) > 1:
+                    print(f"Warning: more than one file found (R0 and R1). Plotting '{path_to_file}'")
+
+            title = "Run {0} Event {2}".format(args.run, args.subrun, event)
 
         if im_type not in ["peak", "time", "ani", "img"]:
             print(f"Unrecognized '{im_type}' image type. Using 'peak' display type")
@@ -725,7 +772,7 @@ def main():
         display_event(path_to_file, im_type, disp_type, fpms_t, event, frame, save_im, displaay, img_args = img_args_f)
         
     else:
-        print("Provide path to r0 file with -file or run and subrun with -r and -sr")
+        print("Provide path to r0 or r1 file with -file or run and subrun with -r and -sr")
 
 if __name__ == "__main__":
     main()  
