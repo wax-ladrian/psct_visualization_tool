@@ -28,6 +28,8 @@ quads_p_module = 4
 fpms_t = ['7-21', '7-22', '7-23', '7-24', '7-15', '7-16', '7-17', '7-18', '7-19', '7-10', '7-11', '7-12', '7-13', '7-14', '7-5', '7-6', '7-7', '7-8', '7-9', '7-0', '7-1', '7-20', '7-2', '7-3', '7-4']  # Hardcoded. Can probably be automated by reading the active slots in the reader object?
 displaay = False
 
+modes_of_images = ["peak", "time", "ani", "img", "charge"]
+
 def load_config(filepath):
     result = {}
     with open(filepath, 'r') as f:
@@ -37,6 +39,7 @@ def load_config(filepath):
                 key, value = line.split(':', 1)
                 result[key.strip()] = value.strip()
     return result
+
 config_properties_base = {"module_config_path": "./module_config.csv",
                         "run_file_path": "/data/wipac/CTA/targetcdata/first_light/run{0}_subrun{1}_2block_afterTDel_r0.tio",
                         "pixel_grid": "False",
@@ -232,6 +235,7 @@ def load_csv(path):
     return result
 
 
+
 def CTC_lab_im_map():
     """
     Calculates the grid index, which is used to go from (64) pixel data to (8, 8) lab image. Includes TARGET to SiPM mapping.
@@ -361,15 +365,6 @@ def make_grid_sector(valss, fpms,  a = None, x0 = 0, y0 = 0, grid_ind = grid_ind
         a = np.empty(shape = (a.shape[0], y0+40))
         a[:b.shape[0]][:b.shape[1]] = b
 
-    # if len(valss) < 25:
-    #     emp = np.empty(64)
-    #     sector, h = fpms[0].split("-")
-    #     if sector not in []
-    #     all_poss = [f"{sector}-{l}" for l in range(25)]
-    #     for _ in range(25 - len(valss)):
-    #         valss.append(emp)
-            
-    #         fpms.append()
     for i, vals in zip(fpms, valss):
         sector, i = i.split("-")
         i = int(i)
@@ -425,12 +420,9 @@ def make_grid_camera(valss, fpms,  a = None, grid_ind = grid_ind0, smart=smart_m
     return np.array(a)
 
 def camera_image(a, size = image_size, pixel_outline = pix_gridd, module_outline = mod_gridd, sector_outline = sector_gridd, vmin = low_bound, vmax = high_bound, titles = ["Event", "ADC Value"], save = None, show = displaay, colormap = colorscheme_default):
-    # a = np.transpose(a)
+
     fig, ax = plt.subplots(figsize=(size*1.2, size))
-    # if vmin == None:
-    #     vmin = np.min(np.ma.array(a, mask=np.isnan(a)))
-    # if vmax == None:
-    #     vmax = np.max(np.ma.array(a, mask=np.isnan(a)))
+
     im = ax.imshow(np.transpose(np.array(a)), cmap=colormap, interpolation="nearest", vmin = vmin, vmax = vmax)
 
     if pixel_outline:
@@ -538,6 +530,30 @@ def prep_lists(wfs_r0):
         events.append(wf)
     return events
 
+def get_reader_object(filename):
+    checks = glob.glob(filename)
+    if len(checks) > 0:
+        reader_r0 = target_io.WaveformArrayReader(filename)
+    else:
+        raise Exception(f"File '{filename}' does not exist.")
+    return reader_r0
+
+def get_event_from_reader(event = None, reader = None):
+    if not (event == None or reader == None):
+        if not reader.fR1:
+            wfs_r0 = np.zeros((reader.fNPixels, reader.fNSamples), dtype=np.ushort)
+            reader.GetR0Event(event, wfs_r0)
+        else:
+            wfs_r0 = np.zeros((reader.fNPixels, reader.fNSamples), dtype=np.float32)
+            reader.GetR1Event(event, wfs_r0)
+        wfs = prep_lists([wfs_r0])
+
+        return wfs[0]
+    else:
+        print(event, reader)
+        raise Exception("Either event or reader missing")
+
+
 def display_event(path_to_file = None, 
                   im_type = None, 
                   disp_type = None, 
@@ -553,7 +569,8 @@ def display_event(path_to_file = None,
                   ns_per_s = 20, 
                   img_args = None,
                   colorscheme = None,
-                  colormap = None):
+                  colormap = None,
+                  large_file = False):
     load_config_objects()
 
     if im_type == None:
@@ -577,7 +594,7 @@ def display_event(path_to_file = None,
         time_legend_font = font
 
 
-    if im_type not in ["peak", "time", "ani", "img", "charge"]:
+    if im_type not in modes_of_images:
         raise Exception(f"ERROR: wrong image type '{im_type}', choose among: 'peak', 'time', 'ani', 'img', 'charge'")
 
     if save_im != None:
@@ -631,14 +648,26 @@ def display_event(path_to_file = None,
                 raise Exception(f"File '{path_to_file}' does not exist.")
         nss_p_ev = reader_r0.fNSamples
         nev_fil = reader_r0.fNEvents
+        event = event % nev_fil
+        frame = frame % nss_p_ev #ns
         if not reader_r0.fR1:
-            wfs_r0 = [np.zeros((reader_r0.fNPixels, reader_r0.fNSamples), dtype=np.ushort) for _ in range(reader_r0.fNEvents)]
-            for i in range(reader_r0.fNEvents):
-                reader_r0.GetR0Event(i, wfs_r0[i])
+            if not large_file:
+                wfs_r0 = [np.zeros((reader_r0.fNPixels, reader_r0.fNSamples), dtype=np.ushort) for _ in range(reader_r0.fNEvents)]
+                for i in range(reader_r0.fNEvents):
+                    reader_r0.GetR0Event(i, wfs_r0[i])
+            else:
+                wfs_r0_ev = np.zeros((reader_r0.fNPixels, reader_r0.fNSamples), dtype=np.ushort)
+                reader_r0.GetR0Event(event, wfs_r0_ev)
+                wfs_r0 = [wfs_r0_ev]
         else:
-            wfs_r0 = [np.zeros((reader_r0.fNPixels, reader_r0.fNSamples), dtype=np.float32) for _ in range(reader_r0.fNEvents)]
-            for i in range(reader_r0.fNEvents):
-                reader_r0.GetR1Event(i, wfs_r0[i])
+            if not large_file:
+                wfs_r0 = [np.zeros((reader_r0.fNPixels, reader_r0.fNSamples), dtype=np.float32) for _ in range(reader_r0.fNEvents)]
+                for i in range(reader_r0.fNEvents):
+                    reader_r0.GetR1Event(i, wfs_r0[i])
+            else:
+                wfs_r0_ev = np.zeros((reader_r0.fNPixels, reader_r0.fNSamples), dtype=np.float32)
+                reader_r0.GetR1Event(event, wfs_r0_ev)
+                wfs_r0 = [wfs_r0_ev]
 
         wfs = prep_lists(wfs_r0)
         del reader_r0
@@ -646,91 +675,85 @@ def display_event(path_to_file = None,
         shapp = wfs[0].shape
         nss_p_ev = shapp[0]
         nev_fil = len(wfs)
+        event = event % nev_fil
+        frame = frame % nss_p_ev #ns
 
-    event = event % nev_fil
-    frame = frame % nss_p_ev #ns
-
-    if im_type == "img":
-
-        a = arr_gen(wfs[event][frame], fpms)
-        if img_args[4] == None:
-            img_args[4] = np.nanmin(a[a>0.0])
-        if img_args[5] == None:
-            img_args[5] = np.nanmax(a[a>0.0])
-
-
-        finn = camera_image(a, *img_args) # {event}, frame {frame}
-
-    elif im_type == "ani":
-
-        a = np.array([arr_gen(wfs[event][l], fpms) for l in range(nss_p_ev)])
-        if img_args[4] == None:
-            img_args[4] = np.nanmin(a[a>0.0])
-        if img_args[5] == None:
-            img_args[5] = np.nanmax(a[a>0.0])
-        
-        finn = animate_frames(a, camera_image, other_args=img_args, interval=1000/ns_per_s, save = save_im)
-        if not display:
-            plt.close()
-            finn = [None, None]
-    
-    elif im_type == "time":
-
+    if len(wfs) > 1:
         wf = wfs[event]
-        wfs0a = np.moveaxis(np.array(wf), 0, 2) # wfs[event][time][fpm][fee_ch] --> wfs[event][fpm][fee_ch][time] = voltage
-        ns_per_ev = wfs0a.shape[2]
-        wfs_fin = np.array([[[np.asarray(np.argmax(wfs0a[l][i]), dtype=float)] for i in range(wfs0a.shape[1])] for l in range(wfs0a.shape[0])])
-
-        wfs_fin = np.moveaxis(wfs_fin,2,0) # wfs[event][fpm][fee_ch][time]
-        a = arr_gen(wfs_fin[0], fpms)
-        if img_args[4] == None:
-            img_args[4] = np.nanmin(a[a>0.0])
-        if img_args[5] == None:
-            img_args[5] = np.nanmax(a[a>0.0])
-        finn = camera_image(a, *img_args) # {event}, frame {frame}
-    
-    elif im_type == "peak":
-
-        wf = wfs[event]
-        wfs0a = np.moveaxis(np.array(wf), 0, 2) # wfs[event][time][fpm][fee_ch] --> wfs[event][fpm][fee_ch][time] = voltage
-        ns_per_ev = wfs0a.shape[2]
-        wfs_fin = np.array([[[peak(wfs0a[l][i])] for i in range(wfs0a.shape[1])] for l in range(wfs0a.shape[0])])
-
-        wfs_fin = np.moveaxis(wfs_fin,2,0) # wfs[event][fpm][fee_ch][time]
-        a = arr_gen(wfs_fin[0], fpms)
-        
-
-        if img_args[4] == None:
-            img_args[4] = np.nanmin(a[a>0.0])
-        if img_args[5] == None:
-            img_args[5] = np.nanmax(a[a>0.0])
-        finn = camera_image(a, *img_args) # {event}, frame {frame}
-    elif im_type == "charge":
-
-        wf = wfs[event]
-        wfs0a = np.moveaxis(np.array(wf), 0, 2) # wfs[event][time][fpm][fee_ch] --> wfs[event][fpm][fee_ch][time] = voltage
-        ns_per_ev = wfs0a.shape[2]
-        wfs_fin = np.array([[[charge(wfs0a[l][i], window = charge_window)] for i in range(wfs0a.shape[1])] for l in range(wfs0a.shape[0])])
-
-        wfs_fin = np.moveaxis(wfs_fin,2,0) # wfs[event][fpm][fee_ch][time]
-        a = arr_gen(wfs_fin[0], fpms)
-        
-
-        if img_args[4] == None:
-            img_args[4] = np.nanmin(a[a>0.0])
-        if img_args[5] == None:
-            img_args[5] = np.nanmax(a[a>0.0])
-        finn = camera_image(a, *img_args) # {event}, frame {frame}
     else:
+        wf = wfs[0]
 
-        wfs0a = np.moveaxis(np.array(wfs), 1, 3) # wfs[event][time][fpm][fee_ch] --> wfs[event][fpm][fee_ch][time] = voltage
-        ns_per_ev = wfs0a.shape[3]
-        wfs_fin = np.array([[[[peak(wfs0a[ev][l][i])] for i in range(wfs0a[ev].shape[1])] for l in range(wfs0a[ev].shape[0])] for ev in range(wfs0a.shape[0])])
+    finn = [None, None]
 
-        wfs_fin = np.moveaxis(wfs_fin,3,1) # wfs[event][fpm][fee_ch][time]
-        a = arr_gen(wfs_fin[event][0], fpms)
-        finn = camera_image(a, *img_args) # {event}, frame {frame}
+    if save_im != None or display == True:
 
+        if im_type == "img":
+
+            a = arr_gen(wf[frame], fpms)
+            if img_args[4] == None:
+                img_args[4] = np.nanmin(a[a>0.0])
+            if img_args[5] == None:
+                img_args[5] = np.nanmax(a[a>0.0])
+
+            finn = camera_image(a, *img_args) # {event}, frame {frame}
+
+        elif im_type == "ani":
+
+            a = np.array([arr_gen(wf[l], fpms) for l in range(nss_p_ev)])
+            if img_args[4] == None:
+                img_args[4] = np.nanmin(a[a>0.0])
+            if img_args[5] == None:
+                img_args[5] = np.nanmax(a[a>0.0])
+            
+            finn = animate_frames(a, camera_image, other_args=img_args, interval=1000/ns_per_s, save = save_im)
+            if not display:
+                plt.close()
+                finn = [None, None]
+        
+        elif im_type == "time":
+
+            wfs0a = np.moveaxis(np.array(wf), 0, 2) # wfs[event][time][fpm][fee_ch] --> wfs[event][fpm][fee_ch][time] = voltage
+            # ns_per_ev = wfs0a.shape[2]
+            wfs_fin = np.array([[[np.asarray(np.argmax(wfs0a[l][i]), dtype=float)] for i in range(wfs0a.shape[1])] for l in range(wfs0a.shape[0])])
+
+            wfs_fin = np.moveaxis(wfs_fin,2,0) # wfs[event][fpm][fee_ch][time]
+            a = arr_gen(wfs_fin[0], fpms)
+            if img_args[4] == None:
+                img_args[4] = np.nanmin(a[a>0.0])
+            if img_args[5] == None:
+                img_args[5] = np.nanmax(a[a>0.0])
+            finn = camera_image(a, *img_args) # {event}, frame {frame}
+        
+        elif im_type == "peak":
+
+            wfs0a = np.moveaxis(np.array(wf), 0, 2) # wfs[event][time][fpm][fee_ch] --> wfs[event][fpm][fee_ch][time] = voltage
+            # ns_per_ev = wfs0a.shape[2]
+            wfs_fin = np.array([[[peak(wfs0a[l][i])] for i in range(wfs0a.shape[1])] for l in range(wfs0a.shape[0])])
+
+            wfs_fin = np.moveaxis(wfs_fin,2,0) # wfs[event][fpm][fee_ch][time]
+            a = arr_gen(wfs_fin[0], fpms)
+            
+            if img_args[4] == None:
+                img_args[4] = np.nanmin(a[a>0.0])
+            if img_args[5] == None:
+                img_args[5] = np.nanmax(a[a>0.0])
+            finn = camera_image(a, *img_args) # {event}, frame {frame}
+
+        elif im_type == "charge":
+
+            wfs0a = np.moveaxis(np.array(wf), 0, 2) # wfs[event][time][fpm][fee_ch] --> wfs[event][fpm][fee_ch][time] = voltage
+            # ns_per_ev = wfs0a.shape[2]
+            wfs_fin = np.array([[[charge(wfs0a[l][i], window = charge_window)] for i in range(wfs0a.shape[1])] for l in range(wfs0a.shape[0])])
+
+            wfs_fin = np.moveaxis(wfs_fin,2,0) # wfs[event][fpm][fee_ch][time]
+            a = arr_gen(wfs_fin[0], fpms)
+            
+            if img_args[4] == None:
+                img_args[4] = np.nanmin(a[a>0.0])
+            if img_args[5] == None:
+                img_args[5] = np.nanmax(a[a>0.0])
+            finn = camera_image(a, *img_args) # {event}, frame {frame}
+    
     return finn[0], finn[1], wfs
 
 def main():
@@ -749,16 +772,6 @@ def main():
 
     if args.file != None or args.run != None:
         
-        colorbar_desc = {"peak": "Peak amplitude [ADC value]",
-                         "time": "Peak time [ns]",
-                         "ani": "Amplitude [ADC value]",
-                         "img": "Amplitude [ADC value]"
-                         }
-        img_argss =     {"peak": [image_size, pix_gridd, mod_gridd, sector_gridd, low_bound, high_bound],
-                        "time":  [image_size, pix_gridd, mod_gridd, sector_gridd, None, None],
-                        "ani":   [image_size, pix_gridd, mod_gridd, sector_gridd, low_bound, high_bound],
-                        "img":   [image_size, pix_gridd, mod_gridd, sector_gridd, low_bound, high_bound],
-                        }
         im_type = args.type
         event = int(args.event)
         frame = int(args.frame)
@@ -786,13 +799,13 @@ def main():
 
             title = "Run {0} Event {2}".format(args.run, args.subrun, event)
 
-        if im_type not in ["peak", "time", "ani", "img"]:
-            print(f"Unrecognized '{im_type}' image type. Using 'peak' display type")
-            im_type = "peak"
+        if im_type not in modes_of_images:
+            print(f"Unrecognized '{im_type}' image type. Using '{default_image}' display type")
+            im_type = default_image
         
         img_args_f = img_argss[im_type]
         img_args_f.append([title, colorbar_desc[im_type]])
-        display_event(path_to_file, im_type, disp_type, fpms_t, event, frame, save_im, displaay, img_args = img_args_f)
+        display_event(path_to_file, im_type, disp_type, fpms_t, event, frame, save_im, displaay, img_args = img_args_f, large_file=True)
         
     else:
         print("Provide path to r0 or r1 file with -file or run and subrun with -r and -sr")
