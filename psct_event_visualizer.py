@@ -463,7 +463,7 @@ def camera_image(a, size = image_size, pixel_outline = pix_gridd, module_outline
     cbar = plt.colorbar(im, ax=ax,)
     cbar.set_label(label=titles[1], fontsize = colorbar_legend_font)
     # cbar.set_label(label=titles[1])
-    cbar.ax.tick_params(labelsize=colorbar_ticks_font, length=colorbar_ticks_font/2, width=colorbar_ticks_font/6)
+    cbar.ax.tick_params(labelsize=colorbar_ticks_font, length=colorbar_ticks_font/3.5, width=colorbar_ticks_font/9)
     # plt.tight_layout()
     if show:
         plt.show()
