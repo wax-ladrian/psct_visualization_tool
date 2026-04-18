@@ -28,7 +28,7 @@ quads_p_module = 4
 fpms_t = ['7-21', '7-22', '7-23', '7-24', '7-15', '7-16', '7-17', '7-18', '7-19', '7-10', '7-11', '7-12', '7-13', '7-14', '7-5', '7-6', '7-7', '7-8', '7-9', '7-0', '7-1', '7-20', '7-2', '7-3', '7-4']  # Hardcoded. Can probably be automated by reading the active slots in the reader object?
 displaay = False
 
-modes_of_images = ["peak", "time", "ani", "img", "charge"]
+modes_of_images = ["peak", "time", "ani", "img", "charge", "std"]
 
 def load_config(filepath):
     result = {}
@@ -189,6 +189,7 @@ load_config_objects()
 
 colorbar_desc = {"peak": "Peak amplitude [ADC value]",
                 "time": "Peak time [ns]",
+                "std": "Amplitude Std. Dev. [ADC value]",
                 "ani": "Amplitude [ADC value]",
                 "img": "Amplitude [ADC value]",
                 "charge": "Charge [ADC*ns]"
@@ -202,6 +203,7 @@ if high_bound != None:
     charge_high_bound = charge_window*high_bound
 img_argss =     {"peak": [image_size, pix_gridd, mod_gridd, sector_gridd, low_bound, high_bound],
                 "time": [image_size, pix_gridd, mod_gridd, sector_gridd, None, None],
+                "std": [image_size, pix_gridd, mod_gridd, sector_gridd, None, None],
                 "ani":  [image_size, pix_gridd, mod_gridd, sector_gridd, low_bound, high_bound],
                 "img":  [image_size, pix_gridd, mod_gridd, sector_gridd, low_bound, high_bound],
                 "charge":  [image_size, pix_gridd, mod_gridd, sector_gridd, charge_low_bound, charge_high_bound],
@@ -391,6 +393,7 @@ def make_grid_camera(valss, fpms,  a = None, grid_ind = grid_ind0, smart=smart_m
              "7": [],
              "8": [],
     }
+
     valsss = {"0": [],
              "1": [],
              "2": [],
@@ -598,7 +601,7 @@ def display_event(path_to_file = None,
         raise Exception(f"ERROR: wrong image type '{im_type}', choose among: 'peak', 'time', 'ani', 'img', 'charge'")
 
     if save_im != None:
-        if im_type in ["img", "time", "peak", "charge"]:
+        if im_type in ["img", "time", "peak", "charge", "std"]:
 
             if save_im[-4:][0] == ".":
                 if save_im[-4:] not in [".png", ".jpg"]:
@@ -729,6 +732,21 @@ def display_event(path_to_file = None,
             wfs0a = np.moveaxis(np.array(wf), 0, 2) # wfs[event][time][fpm][fee_ch] --> wfs[event][fpm][fee_ch][time] = voltage
             # ns_per_ev = wfs0a.shape[2]
             wfs_fin = np.array([[[peak(wfs0a[l][i])] for i in range(wfs0a.shape[1])] for l in range(wfs0a.shape[0])])
+
+            wfs_fin = np.moveaxis(wfs_fin,2,0) # wfs[event][fpm][fee_ch][time]
+            a = arr_gen(wfs_fin[0], fpms)
+            
+            if img_args[4] == None:
+                img_args[4] = np.nanmin(a[a>0.0])
+            if img_args[5] == None:
+                img_args[5] = np.nanmax(a[a>0.0])
+            finn = camera_image(a, *img_args) # {event}, frame {frame}
+        
+        elif im_type == "std":
+
+            wfs0a = np.moveaxis(np.array(wf), 0, 2) # wfs[event][time][fpm][fee_ch] --> wfs[event][fpm][fee_ch][time] = voltage
+            # ns_per_ev = wfs0a.shape[2]
+            wfs_fin = np.array([[[np.nanstd(wfs0a[l][i])] for i in range(wfs0a.shape[1])] for l in range(wfs0a.shape[0])])
 
             wfs_fin = np.moveaxis(wfs_fin,2,0) # wfs[event][fpm][fee_ch][time]
             a = arr_gen(wfs_fin[0], fpms)
