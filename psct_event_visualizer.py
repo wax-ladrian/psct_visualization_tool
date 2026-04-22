@@ -487,6 +487,7 @@ def animate_frames(arrays, plot_fn, other_args = img_argss["ani"] + [["", colorb
     -------
     fig, anim
     """
+    interval = int(interval)
     other_args[7] = None
     other_args[8] = False
     fig, ax = plot_fn(arrays[0], *other_args)
@@ -517,7 +518,7 @@ def animate_frames(arrays, plot_fn, other_args = img_argss["ani"] + [["", colorb
 
     if save != None:
         # To save the animation using Pillow as a gif
-        writer = animation.PillowWriter(fps=4,
+        writer = animation.PillowWriter(fps=int(1000/interval),
                                         metadata=dict(artist='Oris Salviano Neto'),
                                         bitrate=1800)
         anim.save(save, writer=writer)
