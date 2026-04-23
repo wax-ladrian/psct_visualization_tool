@@ -41,7 +41,7 @@ def load_config(filepath):
     return result
 
 config_properties_base = {"module_config_path": "./module_config.csv",
-                        "run_file_path": "/data/wipac/CTA/targetcdata/first_light/run{0}_subrun{1}_2block_afterTDel_r0.tio",
+                        "run_file_path": "/data/wipac/CTA/targetcdata/run{0}_subrun{1}_r*.tio",
                         "pixel_grid": "True",
                         "module_grid": "True",
                         "sector_grid": "True",
@@ -866,4 +866,4 @@ def main():
         print("Provide path to r0 or r1 file with -file or run and subrun with -r and -sr")
 
 if __name__ == "__main__":
-    main()  
+    main()

@@ -1,5 +1,5 @@
 module_config_path: ./module_config.csv
-run_file_path: /data/wipac/CTA/targetcdata/run{0}_subrun{1}_r*.tio
+run_file_path: /data/wipac/CTA/targetcdata/run{0}_subrun{1}_r1.tio
 pixel_grid: True
 module_grid: True
 sector_grid: True
