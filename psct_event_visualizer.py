@@ -848,7 +848,16 @@ def main():
         
         img_args_f = img_argss[im_type]
         img_args_f.append([title, colorbar_desc[im_type]])
-        display_event(path_to_file, im_type, disp_type, fpms_t, event, frame, save_im, displaay, img_args = img_args_f, large_file=True)
+        display_event(path_to_file= path_to_file, 
+                      im_type= im_type, 
+                      disp_type= disp_type, 
+                      fpms= fpms_t, 
+                      event=event, 
+                      frame= frame, 
+                      save_im= save_im, 
+                      display= displaay, 
+                      img_args = img_args_f, 
+                      large_file=True)
         
     else:
         print("Provide path to r0 or r1 file with -file or run and subrun with -r and -sr")
