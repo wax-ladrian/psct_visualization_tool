@@ -42,9 +42,9 @@ def load_config(filepath):
 
 config_properties_base = {"module_config_path": "./module_config.csv",
                         "run_file_path": "/data/wipac/CTA/targetcdata/first_light/run{0}_subrun{1}_2block_afterTDel_r0.tio",
-                        "pixel_grid": "False",
-                        "module_grid": "False",
-                        "sector_grid": "False",
+                        "pixel_grid": "True",
+                        "module_grid": "True",
+                        "sector_grid": "True",
                         "default_display": "sector",
                         "default_image": "peak",
                         "empty_modules_nans": "False",
@@ -54,9 +54,9 @@ config_properties_base = {"module_config_path": "./module_config.csv",
                         "time_legend_font": "8",
                         "image_size": "6",
                         "colorscheme": "viridis",
-                        "low_bound" : "250",
+                        "low_bound" : "None",
                         "high_bound" : "None",
-                        "charge_window": "3",
+                        "charge_window": "5",
                         "charge_baseline_subtraction": "False"
                         }
 
@@ -185,6 +185,23 @@ def load_config_objects():
     except:
         charge_baseline_subtraction = config_properties_base["charge_baseline_subtraction"] == "True"
 
+    global charge_low_bound
+    global charge_high_bound
+    global img_argss
+    charge_low_bound = None
+    charge_high_bound = None
+    if low_bound != None:
+        charge_low_bound = charge_window*low_bound
+    if high_bound != None:
+        charge_high_bound = charge_window*high_bound
+    img_argss =     {"peak": [image_size, pix_gridd, mod_gridd, sector_gridd, low_bound, high_bound],
+                    "time": [image_size, pix_gridd, mod_gridd, sector_gridd, None, None],
+                    "std": [image_size, pix_gridd, mod_gridd, sector_gridd, None, None],
+                    "ani":  [image_size, pix_gridd, mod_gridd, sector_gridd, low_bound, high_bound],
+                    "img":  [image_size, pix_gridd, mod_gridd, sector_gridd, low_bound, high_bound],
+                    "charge":  [image_size, pix_gridd, mod_gridd, sector_gridd, charge_low_bound, charge_high_bound],
+                    }
+
 load_config_objects()
 
 colorbar_desc = {"peak": "Peak amplitude [ADC value]",
@@ -194,27 +211,14 @@ colorbar_desc = {"peak": "Peak amplitude [ADC value]",
                 "img": "Amplitude [ADC value]",
                 "charge": "Charge [ADC*ns]"
                          }
-charge_low_bound = None
-charge_high_bound = None
 
-if low_bound != None:
-    charge_low_bound = charge_window*low_bound
-if high_bound != None:
-    charge_high_bound = charge_window*high_bound
-img_argss =     {"peak": [image_size, pix_gridd, mod_gridd, sector_gridd, low_bound, high_bound],
-                "time": [image_size, pix_gridd, mod_gridd, sector_gridd, None, None],
-                "std": [image_size, pix_gridd, mod_gridd, sector_gridd, None, None],
-                "ani":  [image_size, pix_gridd, mod_gridd, sector_gridd, low_bound, high_bound],
-                "img":  [image_size, pix_gridd, mod_gridd, sector_gridd, low_bound, high_bound],
-                "charge":  [image_size, pix_gridd, mod_gridd, sector_gridd, charge_low_bound, charge_high_bound],
-                }
 
 fpms_t = ['7-21', '7-22', '7-23', '7-24', '7-15', '7-16', '7-17', '7-18', '7-19', '7-10', '7-11', '7-12', '7-13', '7-14', '7-5', '7-6', '7-7', '7-8', '7-9', '7-0', '7-1', '7-20', '7-2', '7-3', '7-4']  # Hardcoded. Can probably be automated by reading the active slots in the reader object?
 displaay = False
 
 ######## DO NOT CHANGE THIS MAPPING
 
-ups_mods = {
+ups_mods = { # Note this list modules that do not exist. This is because I just care about identifying positions which would flip upsidown if they were to be placed. 
     "0": [0, 2, 4, 5, 7, 9, 10, 12, 14, 15, 17, 19, 20, 22, 24],
     "2": [0, 2, 4, 5, 7, 9, 10, 12, 14, 15, 17, 19, 20, 22, 24],
     "3": [0, 2, 4, 5, 7, 9, 10, 12, 14, 15, 17, 19, 20, 22, 24],
@@ -224,7 +228,18 @@ ups_mods = {
     "1": [1, 3, 6, 8, 11, 13, 16, 18, 21, 23],
     "4": [1, 3, 6, 8, 11, 13, 16, 18, 21, 23],
     "7": [1, 3, 6, 8, 11, 13, 16, 18, 21, 23],
-    
+}
+
+fpms_exist = {
+    "0": [8, 9, 12, 13, 14, 16, 17, 18, 19, 21, 22, 23, 24],
+    "2": [5, 6, 10, 11, 12, 15, 16, 17, 18, 20, 21, 22, 23],
+    "3": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24],
+    "5": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24],
+    "6": [1, 2, 3, 4, 6, 7, 8, 9, 12, 13, 14, 18, 19],
+    "8": [0, 1, 2, 3, 5, 6, 7, 8, 10, 11, 12, 15, 16],
+    "1": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24],
+    "4": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24],
+    "7": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24],
 }
 
 def load_csv(path):
@@ -349,13 +364,12 @@ def make_grid_module(vals, a = None, x0 = 0, y0 = 0, upsideup = True, grid_ind =
         a[x0+x, y0+y] = val
     return np.array(a)
 
-def make_grid_sector(valss, fpms,  a = None, x0 = 0, y0 = 0, grid_ind = grid_ind0, smart=smart_mapping0):
+def make_grid_sector(valss, fpms,  a = None, x0 = 0, y0 = 0, sector = None, grid_ind = grid_ind0, smart=smart_mapping0):
     try:
         bb = a[0][0]
     except:
         a = np.empty(shape = (40+x0, 40+y0))
-        if make_nans: a[:] = np.nan
-        else: a[:] = 0.0
+        a[:] = np.nan
     bb = a.shape
     if bb[0] < x0 + 40:
         b = a
@@ -366,6 +380,16 @@ def make_grid_sector(valss, fpms,  a = None, x0 = 0, y0 = 0, grid_ind = grid_ind
         b = a
         a = np.empty(shape = (a.shape[0], y0+40))
         a[:b.shape[0]][:b.shape[1]] = b
+
+    if not make_nans:
+        if sector == None and len(fpms) > 0:
+            sector, _ = fpms[0].split("-")
+        elif sector == None:
+            sector = "4" # this will be a blank picture I think
+        for fp in fpms_exist[sector]:
+            if f"{sector}-{fp}" not in fpms:
+                fpms.append(f"{sector}-{fp}")
+                valss.append([0.0 for _ in range(pxs_p_quad*quads_p_module)])
 
     for i, vals in zip(fpms, valss):
         sector, i = i.split("-")
@@ -419,7 +443,7 @@ def make_grid_camera(valss, fpms,  a = None, grid_ind = grid_ind0, smart=smart_m
         # sector = int(sector)
         x0 = (sector*40) % 120
         y0 = 80 - 40*(sector // 3)
-        a = make_grid_sector(valss, fpms, a, x0, y0, grid_ind = grid_ind, smart = smart)
+        a = make_grid_sector(valss, fpms, a, x0, y0, grid_ind = grid_ind, smart = smart, sector = i)
     return np.array(a)
 
 def camera_image(a, size = image_size, pixel_outline = pix_gridd, module_outline = mod_gridd, sector_outline = sector_gridd, vmin = low_bound, vmax = high_bound, titles = ["Event", "ADC Value"], save = None, show = displaay, colormap = colorscheme_default):
@@ -570,7 +594,7 @@ def display_event(path_to_file = None,
                   display = True, 
                   reader_r0 = None, 
                   wfs = None, 
-                  ns_per_s = 20, 
+                  ns_per_s = 6, 
                   img_args = None,
                   colorscheme = None,
                   colormap = None,
