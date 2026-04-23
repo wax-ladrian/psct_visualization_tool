@@ -806,10 +806,12 @@ def main():
     parser.add_argument("-sr", "--subrun", help="subrun to see. Overidden by a -file input", default="0")
     parser.add_argument("-ev", "--event", help="Event to see", default=0)
     parser.add_argument("-type", "--type", help="img or ani, for image or animation", default=default_image)
+    parser.add_argument("-title", "--title", help="title of image", default="Run {0} Event {2}")
     parser.add_argument("-f", "--frame", help="Frame of event, if image", default=0)
     parser.add_argument("-dt", "--disp_type", help="Type of data run: camera, sector", default=default_display)
     parser.add_argument("-display", "--disp", help="whether to show image or animation", action="store_true")
     parser.add_argument("-save", "--save", help="path to save", default = None) 
+
     args = parser.parse_args()
 
 
@@ -840,7 +842,7 @@ def main():
                 if len(path_to_file) > 1:
                     print(f"Warning: more than one file found (R0 and R1). Plotting '{path_to_file}'")
 
-            title = "Run {0} Event {2}".format(args.run, args.subrun, event)
+            title = args.title.format(args.run, args.subrun, event)
 
         if im_type not in modes_of_images:
             print(f"Unrecognized '{im_type}' image type. Using '{default_image}' display type")
@@ -857,6 +859,7 @@ def main():
                       save_im= save_im, 
                       display= displaay, 
                       img_args = img_args_f, 
+                      title = title,
                       large_file=True)
         
     else:
