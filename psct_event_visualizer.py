@@ -9,7 +9,7 @@ import pandas as pd
 import target_io
 
 import matplotlib as mpl
-mpl.use('widget')
+# mpl.use('widget')
 import matplotlib.pyplot as plt
 from matplotlib import colormaps
 from matplotlib.ticker import PercentFormatter
