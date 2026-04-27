@@ -380,7 +380,7 @@ def make_grid_sector(valss, fpms,  a = None, x0 = 0, y0 = 0, sector = None, grid
         b = a
         a = np.empty(shape = (a.shape[0], y0+40))
         a[:b.shape[0]][:b.shape[1]] = b
-
+    valss = [vals for vals in valss]
     if not make_nans:
         if sector == None and len(fpms) > 0:
             sector, _ = fpms[0].split("-")
