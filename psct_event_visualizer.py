@@ -591,16 +591,19 @@ def display_event(path_to_file = None,
                   event = 0, 
                   frame = 0, 
                   save_im = None, 
-                  display = True, 
-                  reader_r0 = None, 
+                  display = True,  
+                  reader = None,
                   wfs = None, 
                   ns_per_s = 6, 
                   img_args = None,
                   colorscheme = None,
                   colormap = None,
-                  large_file = False):
+                  large_file = False,
+                  reader_r0 = None):
     load_config_objects()
-
+    if reader != None:
+        reader_r0 = reader
+    
     if im_type == None:
         im_type = default_image
     if disp_type == None:
