@@ -47,6 +47,7 @@ config_properties_base = {"module_config_path": "./module_config.csv",
                         "sector_grid": "True",
                         "default_display": "sector",
                         "default_image": "peak",
+                        "projected_image": "False",
                         "empty_modules_nans": "False",
                         "title_font": "15",
                         "colorbar_legend_font": "15",
@@ -104,6 +105,12 @@ def load_config_objects():
         default_image = config_properties["default_image"]
     except:
         default_image = config_properties_base["default_image"]
+    
+    global default_projected
+    try:
+        default_projected = config_properties["projected_image"] == "True"
+    except:
+        default_projected = config_properties_base["projected_image"] == "True"
 
     global title_font
     try:
@@ -585,6 +592,7 @@ def get_event_from_reader(event = None, reader = None):
 def display_event(path_to_file = None, 
                   im_type = None, 
                   disp_type = None, 
+                  projected = None,
                   fpms = fpms_t, 
                   title = "",
                   font = None,
@@ -613,6 +621,8 @@ def display_event(path_to_file = None,
     if colorscheme != None:
         colormap = colorscheme
     if disp_type == "minicam": disp_type = "sector"
+    if projected == None:
+        projected = default_projected
     
     if font != None:
         global title_font
@@ -721,6 +731,8 @@ def display_event(path_to_file = None,
         if im_type == "img":
 
             a = arr_gen(wf[frame], fpms)
+            if not projected:
+                a = a[::-1,:]
             if img_args[4] == None:
                 img_args[4] = np.nanmin(a[a>0.0])
             if img_args[5] == None:
@@ -731,6 +743,8 @@ def display_event(path_to_file = None,
         elif im_type == "ani":
 
             a = np.array([arr_gen(wf[l], fpms) for l in range(nss_p_ev)])
+            if not projected:
+                a = a[:,::-1,:]
             if img_args[4] == None:
                 img_args[4] = np.nanmin(a[a>0.0])
             if img_args[5] == None:
@@ -749,6 +763,10 @@ def display_event(path_to_file = None,
 
             wfs_fin = np.moveaxis(wfs_fin,2,0) # wfs[event][fpm][fee_ch][time]
             a = arr_gen(wfs_fin[0], fpms)
+            if not projected:
+                a = a[::-1,:]
+            
+
             if img_args[4] == None:
                 img_args[4] = np.nanmin(a[a>0.0])
             if img_args[5] == None:
@@ -763,6 +781,8 @@ def display_event(path_to_file = None,
 
             wfs_fin = np.moveaxis(wfs_fin,2,0) # wfs[event][fpm][fee_ch][time]
             a = arr_gen(wfs_fin[0], fpms)
+            if not projected:
+                a = a[::-1,:]
             
             if img_args[4] == None:
                 img_args[4] = np.nanmin(a[a>0.0])
@@ -778,6 +798,8 @@ def display_event(path_to_file = None,
 
             wfs_fin = np.moveaxis(wfs_fin,2,0) # wfs[event][fpm][fee_ch][time]
             a = arr_gen(wfs_fin[0], fpms)
+            if not projected:
+                a = a[::-1,:]
             
             if img_args[4] == None:
                 img_args[4] = np.nanmin(a[a>0.0])
@@ -793,6 +815,8 @@ def display_event(path_to_file = None,
 
             wfs_fin = np.moveaxis(wfs_fin,2,0) # wfs[event][fpm][fee_ch][time]
             a = arr_gen(wfs_fin[0], fpms)
+            if not projected:
+                a = a[::-1,:]
             
             if img_args[4] == None:
                 img_args[4] = np.nanmin(a[a>0.0])
@@ -808,11 +832,12 @@ def main():
     parser.add_argument("-r", "--run", help="run to see. Overridden by a -file input", default=None)
     parser.add_argument("-sr", "--subrun", help="subrun to see. Overidden by a -file input", default="0")
     parser.add_argument("-ev", "--event", help="Event to see", default=0)
-    parser.add_argument("-type", "--type", help="img or ani, for image or animation", default=default_image)
+    parser.add_argument("-type", "--type", help="peak, time, ani, img, charge, std", default=default_image)
     parser.add_argument("-title", "--title", help="title of image", default="Run {0} Event {2}")
     parser.add_argument("-f", "--frame", help="Frame of event, if image", default=0)
     parser.add_argument("-dt", "--disp_type", help="Type of data run: camera, sector", default=default_display)
     parser.add_argument("-display", "--disp", help="whether to show image or animation", action="store_true")
+    parser.add_argument("-proj", "--projected", help="whether to show it in camera perspective (default is telescope perspective)", action="store_true")
     parser.add_argument("-save", "--save", help="path to save", default = None) 
 
     args = parser.parse_args()
@@ -826,6 +851,11 @@ def main():
         save_im = args.save
         displaay = args.disp
         disp_type = args.disp_type
+
+        if not args.projected:
+            projected = default_projected
+        else:
+            projected = True
 
         if args.file != None:
             path_to_file = args.file
@@ -863,6 +893,7 @@ def main():
                       display= displaay, 
                       img_args = img_args_f, 
                       title = title,
+                      projected = projected,
                       large_file=True)
         
     else:

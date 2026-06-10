@@ -5,6 +5,7 @@ module_grid: True
 sector_grid: True
 default_display: sector
 default_image: charge
+projected_image: True
 empty_modules_nans: False
 title_font: 10
 colorbar_legend_font: 10
