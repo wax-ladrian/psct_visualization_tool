@@ -15,6 +15,7 @@ from matplotlib import colormaps
 from matplotlib.ticker import PercentFormatter
 import matplotlib.animation as animation
 import glob
+import yaml
 
 # import seaborn as sns
 import argparse
@@ -25,74 +26,73 @@ import csv
 pxs_p_quad = 16
 quads_p_module = 4
 
-fpms_t = ['7-21', '7-22', '7-23', '7-24', '7-15', '7-16', '7-17', '7-18', '7-19', '7-10', '7-11', '7-12', '7-13', '7-14', '7-5', '7-6', '7-7', '7-8', '7-9', '7-0', '7-1', '7-20', '7-2', '7-3', '7-4']  # Hardcoded. Can probably be automated by reading the active slots in the reader object?
 displaay = False
 
 modes_of_images = ["peak", "time", "ani", "img", "charge", "std"]
 
 def load_config(filepath):
-    result = {}
-    with open(filepath, 'r') as f:
-        for line in f:
-            line = line.strip()
-            if line:
-                key, value = line.split(':', 1)
-                result[key.strip()] = value.strip()
-    return result
+    with open(filepath, 'r') as ymlfile:
+        dval = yaml.safe_load(ymlfile)
+    return dval
+
+
 
 config_properties_base = {"module_config_path": "./module_config.csv",
                         "run_file_path": "/data/wipac/CTA/targetcdata/run{0}_subrun{1}_r*.tio",
-                        "pixel_grid": "True",
-                        "module_grid": "True",
-                        "sector_grid": "True",
+                        "pixel_grid": True,
+                        "module_grid": True,
+                        "sector_grid": True,
                         "default_display": "sector",
                         "default_image": "peak",
-                        "projected_image": "False",
-                        "empty_modules_nans": "False",
-                        "title_font": "15",
-                        "colorbar_legend_font": "15",
-                        "colorbar_ticks_font": "15",
-                        "time_legend_font": "8",
-                        "image_size": "6",
+                        "projected_image": False,
+                        "empty_modules_nans": False,
+                        "title_font": 15,
+                        "colorbar_legend_font": 15,
+                        "colorbar_ticks_font": 15,
+                        "time_legend_font": 8,
+                        "image_size": 6,
                         "colorscheme": "viridis",
                         "low_bound" : "None",
                         "high_bound" : "None",
-                        "charge_window": "5",
-                        "charge_baseline_subtraction": "False"
+                        "charge_window": 5,
+                        "charge_baseline_subtraction": False,
+                        "fpms": ['7-21', '7-22', '7-23', '7-24', '7-15', '7-16', '7-17', '7-18', '7-19', '7-10', '7-11', '7-12', '7-13', '7-14', '7-5', '7-6', '7-7', '7-8', '7-9', '7-0', '7-1', '7-20', '7-2', '7-3', '7-4'],
+
                         }
 
 def load_config_objects():
     global config_properties
     try:
-        config_properties = load_config("./config.txt")
+        config_properties = load_config("./config.yaml")
     except:
         print("No config file found. Loading standards")
         config_properties = config_properties_base
 
+    
     ## LOADING PROPERTIES
     global make_nans
     try:
-        make_nans = config_properties["empty_modules_nans"] == "True"
+        make_nans = config_properties["empty_modules_nans"]
     except:
-        make_nans = config_properties_base["empty_modules_nans"] == "True"
+        make_nans = config_properties_base["empty_modules_nans"]
 
     global pix_gridd
     try:
-        pix_gridd = config_properties["pixel_grid"] == "True"
+        pix_gridd = config_properties["pixel_grid"]
     except:
-        pix_gridd = config_properties_base["pixel_grid"] == "True"
+        pix_gridd = config_properties_base["pixel_grid"]
 
     global mod_gridd
     try:
-        mod_gridd = config_properties["module_grid"] == "True"
+        mod_gridd = config_properties["module_grid"]
     except:
-        mod_gridd = config_properties_base["module_grid"] == "True"
+        mod_gridd = config_properties_base["module_grid"]
 
     global sector_gridd
     try:
-        sector_gridd = config_properties["sector_grid"] == "True"
+        sector_gridd = config_properties["sector_grid"]
     except:
-        sector_gridd = config_properties_base["sector_grid"] == "True"
+        sector_gridd = config_properties_base["sector_grid"]
 
     global default_display
     try:
@@ -108,9 +108,9 @@ def load_config_objects():
     
     global default_projected
     try:
-        default_projected = config_properties["projected_image"] == "True"
+        default_projected = config_properties["projected_image"]
     except:
-        default_projected = config_properties_base["projected_image"] == "True"
+        default_projected = config_properties_base["projected_image"]
 
     global title_font
     try:
@@ -132,9 +132,9 @@ def load_config_objects():
 
     global time_legend_font
     try:
-        time_legend_font = float(config_properties["time_legend_font"])
+        time_legend_font = float(config_properties["time_legend_font"]) if config_properties["time_legend_font"] != "None" else None
     except:
-        time_legend_font = float(config_properties_base["time_legend_font"])
+        time_legend_font = float(config_properties_base["time_legend_font"]) if config_properties_base["time_legend_font"] != "None" else None
 
     global image_size
     try:
@@ -186,11 +186,18 @@ def load_config_objects():
         charge_window = int(charge_window)
     except:
         charge_window  = int(config_properties_base["charge_window"])
+    
     global charge_baseline_subtraction
     try:
-        charge_baseline_subtraction = config_properties["charge_baseline_subtraction"] == "True"
+        charge_baseline_subtraction = config_properties["charge_baseline_subtraction"]
     except:
-        charge_baseline_subtraction = config_properties_base["charge_baseline_subtraction"] == "True"
+        charge_baseline_subtraction = config_properties_base["charge_baseline_subtraction"]
+    
+    global fpms_t
+    try:
+        fpms_t = config_properties["fpms"]
+    except:
+        fpms_t = config_properties_base["fpms"]
 
     global charge_low_bound
     global charge_high_bound
@@ -220,7 +227,7 @@ colorbar_desc = {"peak": "Peak amplitude [ADC value]",
                          }
 
 
-fpms_t = ['7-21', '7-22', '7-23', '7-24', '7-15', '7-16', '7-17', '7-18', '7-19', '7-10', '7-11', '7-12', '7-13', '7-14', '7-5', '7-6', '7-7', '7-8', '7-9', '7-0', '7-1', '7-20', '7-2', '7-3', '7-4']  # Hardcoded. Can probably be automated by reading the active slots in the reader object?
+
 displaay = False
 
 ######## DO NOT CHANGE THIS MAPPING
@@ -522,20 +529,26 @@ def animate_frames(arrays, plot_fn, other_args = img_argss["ani"] + [["", colorb
     other_args[7] = None
     other_args[8] = False
     fig, ax = plot_fn(arrays[0], *other_args)
-    time_text = ax.text(
-        0.45, -0.05,           # x, y in axes coordinates (top-left area)
-        '',                    # starts empty
-        transform=ax.transAxes,
-        fontsize=time_legend_font,
-        verticalalignment='top',
-        bbox=dict(boxstyle='round', facecolor='white', alpha=0.0)
-    )
+    if not (time_legend_font == None):
+        time_text = ax.text(
+            0.45, -0.05,           # x, y in axes coordinates (top-left area)
+            '',                    # starts empty
+            transform=ax.transAxes,
+            fontsize=time_legend_font,
+            verticalalignment='top',
+            bbox=dict(boxstyle='round', facecolor='white', alpha=0.0)
+        )
+    else:
+        time_text = None
+
+        
     im = ax.images[0]  # grab the AxesImage created by imshow
 
     def update(frame_idx):
         im.set_data(np.transpose(arrays[frame_idx]))
         current_time = frame_idx # in ns
-        time_text.set_text(f't = {current_time} ns')
+
+        if not (time_legend_font == None): time_text.set_text(f't = {current_time} ns')
         
         return (im,)
 
@@ -593,7 +606,7 @@ def display_event(path_to_file = None,
                   im_type = None, 
                   disp_type = None, 
                   projected = None,
-                  fpms = fpms_t, 
+                  fpms = None, 
                   title = "",
                   colorbar_legend = None,
                   font = None,
@@ -611,6 +624,8 @@ def display_event(path_to_file = None,
                   reader_r0 = None,
                   save_im = None,):
     load_config_objects()
+    if fpms == None:
+        fpms = fpms_t
     if reader_r0 != None:
         reader = reader_r0
         print("'reader_r0' is deprecated, use 'reader'")
@@ -641,7 +656,7 @@ def display_event(path_to_file = None,
         title_font = font
         colorbar_legend_font = font
         colorbar_ticks_font = font
-        time_legend_font = font
+        time_legend_font = font if time_legend_font != None else None
 
 
     if im_type not in modes_of_images:
@@ -841,13 +856,13 @@ def main():
     parser.add_argument("-r", "--run", help="run to see. Overridden by a -file input", default=None)
     parser.add_argument("-sr", "--subrun", help="subrun to see. Overidden by a -file input", default="0")
     parser.add_argument("-ev", "--event", help="Event to see", default=0)
-    parser.add_argument("-type", "--type", help="peak, time, ani, img, charge, std", default=default_image)
-    parser.add_argument("-title", "--title", help="title of image", default="Run {0} Event {2}")
-    parser.add_argument("-f", "--frame", help="Frame of event, if image", default=0)
-    parser.add_argument("-dt", "--disp_type", help="Type of data run: camera, sector", default=default_display)
-    parser.add_argument("-display", "--disp", help="whether to show image or animation", action="store_true")
-    parser.add_argument("-proj", "--projected", help="whether to show it in camera perspective (default is telescope perspective)", action="store_true")
-    parser.add_argument("-save", "--save", help="path to save", default = None) 
+    parser.add_argument("-type", "--type", help=f"Possible types: peak, time, ani, img, charge, std. The default is {default_image}", default=default_image)
+    parser.add_argument("-title", "--title", help="Title of image. Default is 'Run <run number here> Event <Event number here>'", default="Run {0} Event {2}")
+    parser.add_argument("-f", "--frame", help="Frame of event (timestamp), if -type is img", default=0)
+    parser.add_argument("-dt", "--disp_type", help="Type of plot: camera, sector (for sector, it defaults to showing the sector of the first FPM in the list of FPMs)", default=default_display)
+    parser.add_argument("-display", "--disp", help="Whether to show image or animation", action="store_true")
+    parser.add_argument("-proj", "--projected", help="Whether to show it in camera perspective (default is telescope perspective)", action="store_true")
+    parser.add_argument("-save", "--save", help="Path to save", default = None) 
 
     args = parser.parse_args()
 

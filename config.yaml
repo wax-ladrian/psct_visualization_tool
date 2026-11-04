@@ -1,0 +1,20 @@
+module_config_path: './module_config.csv'
+run_file_path: '/data/wipac/CTA/targetcdata/run{0}_subrun{1}_r1.tio'
+pixel_grid: False
+module_grid: True
+sector_grid: True
+default_display: 'sector'
+default_image: 'charge'
+projected_image: True
+empty_modules_nans: False
+title_font: 10
+colorbar_legend_font: 10
+colorbar_ticks_font: 10
+time_legend_font: 10
+image_size: 2
+low_bound: 'None'
+high_bound: None'
+charge_window: 5
+charge_baseline_subtraction: False
+colorscheme: 'viridis'
+fpms: ['7-21', '7-22', '7-23', '7-24', '7-15', '7-16', '7-17', '7-18', '7-19', '7-10', '7-11', '7-12', '7-13', '7-14', '7-5', '7-6', '7-7', '7-8', '7-9', '7-0', '7-1', '7-20', '7-2', '7-3', '7-4']
